@@ -119,6 +119,12 @@ function goto_url($url)
     $url = str_replace("&amp;", "&", $url);
     //echo "<script> location.replace('$url'); </script>";
 
+    // 이동 주소에 제어문자(C0·DEL)가 남으면 브라우저가 앞쪽 제어문자를 무시하고 외부 주소로 해석할 수 있으므로
+    // 그 주소로 보내지 않고 사이트 첫 화면으로 보낸다. 정상 이동 주소에는 제어문자가 없다. (KVE-2026-3383)
+    if (preg_match('/[\x00-\x1F\x7F]/', $url)) {
+        $url = (defined('G5_URL') && G5_URL) ? G5_URL : '/';
+    }
+
     if (!headers_sent())
         header('Location: '.$url);
     else {
@@ -852,7 +858,36 @@ function html_purifier($html)
 
 
 // 검색 구문을 얻는다.
-function get_sql_search($search_ca_name, $search_field, $search_text, $search_operator='and')
+// 게시판 검색에서 제목 외 컬럼으로 찾을 때 비밀글과 비밀 원글의 댓글을 빼는 조건. (KVE-2026-3438)
+// 관리자(최고·그룹·게시판)는 빼지 않고, 로그인 회원은 본인이 쓴 글을 찾을 수 있다.
+// $write_table을 주면 원글이 비밀인 댓글도 뺀다(원글 작성자 본인은 제외). 빈 문자열이면 조건이 필요 없다.
+function g5_search_secret_sql($write_table = '')
+{
+    global $is_admin, $member;
+
+    if ($is_admin) return '';
+
+    $mb_id = (isset($member['mb_id']) && $member['mb_id'] !== '') ? sql_real_escape_string($member['mb_id']) : '';
+    $own = $mb_id !== '' ? " OR mb_id = '{$mb_id}'" : '';
+    $sql = "(wr_option NOT LIKE '%secret%'{$own})";
+    if ($write_table !== '') {
+        $parent_own = $mb_id !== '' ? " AND g5_secret_parent.mb_id <> '{$mb_id}'" : '';
+        $sql .= " AND (wr_is_comment = 0{$own} OR wr_parent NOT IN (SELECT g5_secret_parent.wr_id FROM {$write_table} g5_secret_parent"
+              ." WHERE g5_secret_parent.wr_is_comment = 0 AND g5_secret_parent.wr_option LIKE '%secret%'{$parent_own}))";
+    }
+    return $sql;
+}
+
+// 게시판 목록 검색에 쓸 수 있는 컬럼. 화면에 공개되는 항목과 기존 숫자 비교 항목만 허용한다. (KVE-2026-3438)
+// 사용자 스킨이 여분필드 등을 공개 검색 항목으로 쓰면 get_sql_search_allowed_fields 훅으로 추가한다.
+function get_sql_search_allowed_fields($search_field = '')
+{
+    $fields = array('wr_subject', 'wr_content', 'mb_id', 'wr_name', 'wr_hit', 'wr_good', 'wr_nogood', 'wr_num', 'ca_name');
+    $fields = run_replace('get_sql_search_allowed_fields', $fields, $search_field);
+    return is_array($fields) ? array_values(array_diff(array_map('strtolower', $fields), array('wr_ip', 'wr_password'))) : array();
+}
+
+function get_sql_search($search_ca_name, $search_field, $search_text, $search_operator='and', $write_table='')
 {
     global $g5;
 
@@ -889,6 +924,14 @@ function get_sql_search($search_ca_name, $search_field, $search_text, $search_op
     if (isset($tmp[1]))
         $not_comment = $tmp[1];
 
+    // 허용하지 않은 컬럼은 항상 거짓으로 둔다. 제목·분류 외 컬럼은 비밀글을 뺀다. (KVE-2026-3438)
+    $allowed_fields = get_sql_search_allowed_fields($search_field);
+    $is_allowed_search = true;
+    foreach ($field as $f) {
+        if (!in_array(strtolower(trim($f)), $allowed_fields, true)) $is_allowed_search = false;
+    }
+    $secret_sql = g5_search_secret_sql($write_table);
+
     $str .= "(";
     $s_cnt = count($s);
     $field_cnt = count($field);
@@ -897,8 +940,8 @@ function get_sql_search($search_ca_name, $search_field, $search_text, $search_op
         $search_str = trim($s[$i]);
         if ($search_str == "") continue;
 
-        // 인기검색어
-        insert_popular($field, $search_str);
+        // 인기검색어 (허용한 컬럼 검색만 기록한다)
+        if ($is_allowed_search) insert_popular($field, $search_str);
 
         $str .= $op1;
         $str .= "(";
@@ -911,6 +954,11 @@ function get_sql_search($search_ca_name, $search_field, $search_text, $search_op
             $field[$k] = preg_match("/^[\w\,\|]+$/", $field[$k]) ? strtolower($field[$k]) : "wr_subject";
 
             $str .= $op2;
+            if (!in_array($field[$k], $allowed_fields, true)) {
+                $str .= "1=0"; // 허용하지 않은 컬럼 (KVE-2026-3438)
+                $op2 = " or ";
+                continue;
+            }
             switch ($field[$k]) {
                 case "mb_id" :
                 case "wr_name" :
@@ -932,9 +980,13 @@ function get_sql_search($search_ca_name, $search_field, $search_text, $search_op
                 // LIKE 보다 INSTR 속도가 빠름
                 default :
                     if (preg_match("/[a-zA-Z]/", $search_str))
-                        $str .= "INSTR(LOWER($field[$k]), LOWER('$search_str'))";
+                        $cond = "INSTR(LOWER($field[$k]), LOWER('$search_str'))";
                     else
-                        $str .= "INSTR($field[$k], '$search_str')";
+                        $cond = "INSTR($field[$k], '$search_str')";
+                    // 목록에 공개되는 제목·분류 외 컬럼은 비밀글을 검색 대상에서 뺀다. (KVE-2026-3438)
+                    if ($secret_sql !== '' && $field[$k] !== 'wr_subject' && $field[$k] !== 'ca_name')
+                        $cond = "({$cond} AND {$secret_sql})";
+                    $str .= $cond;
                     break;
             }
             $op2 = " or ";
@@ -4627,6 +4679,12 @@ function check_url_host($url, $msg='', $return_url=G5_URL, $is_redirect=false)
     }
 
     if (!$is_host_check && g5_is_malformed_url_host($url, $p)) {
+        $is_host_check = true;
+    }
+
+    // 디코드한 주소에 제어문자(C0·DEL)가 있으면 거부한다. 브라우저는 앞쪽 제어문자를 무시해 "\x01//외부"를
+    // 외부 주소로 해석하지만 parse_url()은 호스트를 찾지 못한다. 역슬래시와 섞은 형태도 막는다. (KVE-2026-3383)
+    if (!$is_host_check && preg_match('/[\x00-\x1F\x7F]/', $url)) {
         $is_host_check = true;
     }
 

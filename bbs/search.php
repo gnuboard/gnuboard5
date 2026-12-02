@@ -72,6 +72,9 @@ if ($stx) {
     // 검색필드를 구분자로 나눈다. 여기서는 +
     $field = explode('||', trim($sfl));
 
+    // 비밀글 제외 조건. 게시판 테이블 이름은 아래에서 게시판마다 바꿔 넣는다. (KVE-2026-3438)
+    $secret_sql = g5_search_secret_sql('__G5_SEARCH_WRITE_TABLE__');
+
     $str = '(';
     $s_cnt = count($s);
     $field_cnt = count($field);
@@ -98,9 +101,13 @@ if ($stx) {
                 case 'wr_subject' :
                 case 'wr_content' :
                     if (preg_match("/[a-zA-Z]/", $search_str))
-                        $str .= "INSTR(LOWER({$field[$k]}), LOWER('{$search_str}'))";
+                        $cond = "INSTR(LOWER({$field[$k]}), LOWER('{$search_str}'))";
                     else
-                        $str .= "INSTR({$field[$k]}, '{$search_str}')";
+                        $cond = "INSTR({$field[$k]}, '{$search_str}')";
+                    // 본문 검색은 비밀글과 비밀 원글의 댓글을 뺀다. 게시판마다 테이블이 달라 자리표시자를 쓴다. (KVE-2026-3438)
+                    if ($field[$k] === 'wr_content' && $secret_sql !== '')
+                        $cond = "({$cond} AND {$secret_sql})";
+                    $str .= $cond;
                     break;
                 default :
                     $str .= "1=0"; // 항상 거짓
@@ -126,7 +133,7 @@ if ($stx) {
     for ($i=0; $i<$tables_cnt; $i++) {
         $tmp_write_table   = $g5['write_prefix'] . $g5_search['tables'][$i];
 
-        $sql = " select wr_id from {$tmp_write_table} where {$sql_search} ";
+        $sql = " select wr_id from {$tmp_write_table} where ".str_replace('__G5_SEARCH_WRITE_TABLE__', $tmp_write_table, $sql_search)." ";
         $result = sql_query($sql, false);
         $row['cnt'] = @sql_num_rows($result);
 
@@ -172,7 +179,7 @@ if ($stx) {
 
         $tmp_write_table = $g5['write_prefix'] . $search_table[$idx];
 
-        $sql = " select * from {$tmp_write_table} where {$sql_search} order by wr_id desc limit {$from_record}, {$rows} ";
+        $sql = " select * from {$tmp_write_table} where ".str_replace('__G5_SEARCH_WRITE_TABLE__', $tmp_write_table, $sql_search)." order by wr_id desc limit {$from_record}, {$rows} ";
         $result = sql_query($sql);
         for ($i=0; $row=sql_fetch_array($result); $i++) {
             // 검색어까지 링크되면 게시판 부하가 일어남

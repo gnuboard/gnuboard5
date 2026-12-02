@@ -31,6 +31,12 @@ if ($stx) {
             break;
     }
     $sql_search .= " ) ";
+
+    // 비밀 문의의 질문은 최고관리자와 작성자 본인만 검색할 수 있다(화면에서 가리는 기준과 같다). (KVE-2026-3438)
+    if ($sfl === 'a.iq_question' && $is_admin !== 'super') {
+        $qa_mb_id = (isset($member['mb_id']) && $member['mb_id'] !== '') ? sql_real_escape_string($member['mb_id']) : '';
+        $sql_search .= " and (a.iq_secret = 0".($qa_mb_id !== '' ? " or a.mb_id = '{$qa_mb_id}'" : '').") ";
+    }
 }
 
 if (!$sst) {

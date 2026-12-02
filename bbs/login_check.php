@@ -128,6 +128,8 @@ if ($url) {
     check_url_host($url, '', G5_URL, true);
 
     $link = urldecode($url);
+    // 실제로 이동할 값(한 번 더 디코드한 값)도 같은 기준으로 검사한다. (KVE-2026-3383)
+    check_url_host($link, '', G5_URL, true);
     // 2003-06-14 추가 (다른 변수들을 넘겨주기 위함)
     if (preg_match("/\?/", $link))
         $split= "&amp;";
