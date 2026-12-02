@@ -54,10 +54,11 @@ if (!$toss->cancelPayment()) {
 }
 
 $result = $toss->responseData;
-$status = $balance_after === 0 ? 'CANCELED' : 'PARTIAL_CANCELED';
+// 남은 금액을 모두 부분취소하면 토스는 잔액 0 과 함께 PARTIAL_CANCELED 를 돌려준다(2026-11-27 테스트 결제로 확인).
+$status = $balance_after === 0 ? array('CANCELED', 'PARTIAL_CANCELED') : array('PARTIAL_CANCELED');
 if (!isset($result['orderId'], $result['paymentKey'], $result['balanceAmount'], $result['status'], $result['cancels'])
     || $result['orderId'] !== $od_id || $result['paymentKey'] !== $payment_key
-    || $result['balanceAmount'] !== $balance_after || $result['status'] !== $status
+    || $result['balanceAmount'] !== $balance_after || !in_array($result['status'], $status, true)
     || !is_array($result['cancels']) || !$result['cancels']) {
     alert($reconcile);
 }
