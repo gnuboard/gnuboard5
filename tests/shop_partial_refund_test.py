@@ -35,7 +35,8 @@ class Provider(BaseHTTPRequestHandler):
         if self.server.mode == 'wrong':
             cancel['cancelAmount'] += 1
         self.reply(dict(orderId=order, paymentKey=key, balanceAmount=self.server.balance,
-                        status='PARTIAL_CANCELED' if self.server.balance else 'CANCELED',
+                        # 실제 토스는 남은 금액을 모두 부분취소해도 PARTIAL_CANCELED 를 돌려준다.
+                        status='CANCELED' if self.server.mode == 'canceled' and not self.server.balance else 'PARTIAL_CANCELED',
                         lastTransactionKey='txn', cancels=[cancel]))
 
     def log_message(self, *args):
@@ -145,6 +146,9 @@ class XPay {
     assert request(before=500,form=500,misu=-1000) == ['ok',1000,-500]
     assert pg.posts[-1][0] != first_key
     assert request(before=1000,form=1000,misu=-500) == ['ok',1500,0]
+    # 잔액 0 응답이 CANCELED 여도 정상으로 반영한다.
+    pg.mode, pg.balance = 'canceled', 500
+    assert request(before=1000,form=1000,misu=-500) == ['ok',1500,0]
     for mode in ['lost','wrong','db_fail']:
         pg.mode, pg.balance = mode, 1500
         count = len(pg.posts)
@@ -158,4 +162,4 @@ class XPay {
         outcomes = list(pool.map(lambda _: request(), range(2)))
     assert sum(out[0] == 'ok' for out in outcomes) == 1 and len(pg.posts) == count + 1
     pg.shutdown()
-print('통과: 환불 한도, XPay 면세 차단, 취소 3회, 오래된 폼, 응답 유실·불일치·DB 실패 후 중복 방지')
+print('통과: 환불 한도, XPay 면세 차단, 취소 3회(잔액 0 PARTIAL_CANCELED·CANCELED), 오래된 폼, 응답 유실·불일치·DB 실패 후 중복 방지')
