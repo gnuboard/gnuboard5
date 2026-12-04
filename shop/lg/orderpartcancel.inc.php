@@ -113,5 +113,8 @@ if ($xpay->TX()) {
     echo "TX Response_msg = " . $xpay->Response_Msg() . "<p>";
     */
 
+    if (!in_array((string) $xpay->Response_Code(), array('10001', '10002', '10003', '10004', '10005', '10007', '20001', '20002', '20003', '20004', '20101'), true)
+        && function_exists('shop_pg_part_cancel_unconfirmed'))
+        shop_pg_part_cancel_unconfirmed($od, (int) $tax_mny + (int) $free_mny, $xpay->Response_Code().' : '.$xpay->Response_Msg());
     alert('결제 부분취소 요청이 실패하였습니다.\\n\\n'.$xpay->Response_Code().' : '.$xpay->Response_Msg());
 }

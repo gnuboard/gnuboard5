@@ -49,6 +49,19 @@ rejects(function () use ($c) { $c->secret_file('file:///tmp/cert'); }, 'no wrapp
 rejects(function () use ($c) { $c->secret_file(__FILE__); }, 'no web root credentials');
 $credentials = $c->credentials('T0000');
 check(strpos($credentials['kcp_cert_info'], "\n") === false, 'certificate serialization');
+// 웹 루트 밖에 파일을 둘 수 없는 호스팅: PEM 내용을 직접 사용한다.
+$inline = array('test'=>true,'cert'=>'','key'=>'','password'=>'fixture-password');
+foreach (array('LF'=>array($pem,$private), 'CRLF'=>array(str_replace("\n","\r\n",$pem),str_replace("\n","\r\n",$private)), 'surrounding blanks'=>array("\n".$pem."\n ","\n".trim($private))) as $name=>$value) {
+    $ic = new RestFixture($inline + array('cert_pem'=>$value[0],'key_pem'=>$value[1]));
+    check($ic->credentials('T0000') === $credentials, 'inline certificate '.$name);
+    check(openssl_verify('T0000^25536002322422^STSC', base64_decode($ic->sign('T0000','25536002322422','STSC')), $pem, OPENSSL_ALGO_SHA256) === 1, 'inline signature '.$name);
+}
+foreach (array('file://'.$temp.'/cert.pem', $temp.'/cert.pem', array($pem)) as $value) {
+    $ic = new RestFixture(array_merge($config, array('cert_pem'=>$value,'key_pem'=>$private)));
+    rejects(function () use ($ic) { $ic->credentials('T0000'); }, 'inline certificate accepts PEM only');
+}
+$ic = new RestFixture(array_merge($config, array('cert_pem'=>$pem,'key_pem'=>'file://'.$temp.'/key.pem')));
+rejects(function () use ($ic) { $ic->private_key(); }, 'inline private key accepts PEM only');
 $good = array('res_cd'=>'0000','res_msg'=>'정상처리','tno'=>'25536002322422','amount'=>'1004','pay_method'=>'PACA','card_mny'=>'0','coupon_mny'=>'1004','card_name'=>'국민카드');
 $c->response = $good;
 $response = $c->payment('T0000','202610290001',1004,'PACA','00100000','enc+data=','enc/info');
@@ -186,5 +199,10 @@ foreach (array('07010000','07020000') as $tran) {
 }
 require G5_LIB_PATH.'/kcp_cash.lib.php';
 rejects(function () use ($cash) { kcp_cash_gateway('pay', $cash); }, 'cash gateway REST credentials required without legacy fallback');
+define('G5_KCP_REST_CERT', $pem);
+define('G5_KCP_REST_PRIVATE_KEY', $private);
+define('G5_KCP_REST_PRIVATE_KEY_PASSWORD', 'fixture-password');
+$ic = new RestFixture(kcp_rest_config());
+check($ic->credentials('T0000') === $credentials && $ic->private_key(), 'inline constants without credential files');
 unlink($temp.'/cert.pem'); unlink($temp.'/key.pem'); rmdir($temp);
 echo 'OK '.$checks.' checks ('.$variant.")\n";

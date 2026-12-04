@@ -52,6 +52,9 @@ $result = json_decode($response, true);
                 where od_id = '$od_id' ";
     sql_query($sql);
  } else {
+     // 응답을 받지 못했으면(통신 실패) KG이니시스가 이미 처리했을 수 있다. 다시 요청하지 않도록 안내한다.
+     if ((!isset($result['resultCode']) || $result['resultCode'] === 'COMMUNICATION_FAILED') && function_exists('shop_pg_part_cancel_unconfirmed'))
+         shop_pg_part_cancel_unconfirmed($od, (int) $tax_mny + (int) $free_mny, isset($result['resultMsg']) ? $result['resultMsg'] : 'curl 오류');
      if (isset($result['resultCode'])){
          alert($result['resultMsg'].' 코드 : '.$result['resultCode']);
      } else {

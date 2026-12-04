@@ -54,6 +54,9 @@ if (isset($result['ResultCode'])) {
 } else {
     $pg_res_cd = '';
     $pg_res_msg = 'curl 로 데이터를 받지 못했습니다.';
+    // 응답이 없으면 나이스페이가 이미 처리했을 수 있다. 다시 요청하지 않도록 안내한다.
+    if (function_exists('shop_pg_part_cancel_unconfirmed'))
+        shop_pg_part_cancel_unconfirmed($od, $cancelAmt, $pg_res_msg);
 }
 
 if ($pg_res_msg) {

@@ -547,3 +547,25 @@ function check_order_inicis_tmps(){
         set_cookie('admin_visit_time', G5_SERVER_TIME, 3600);   //1시간 간격으로 체크
     }
 }   //end function check_order_inicis_tmps;
+
+// PG 부분취소를 요청했지만 결과(응답)를 받지 못했을 때 부른다.
+// 결제대행사가 이미 취소했을 수 있으므로 주문 이력에 남기고, 확인 전에는 같은 금액을 다시 요청하지 않도록 안내한다.
+// 다시 요청하면 결제대행사에서 한 번 더 부분취소되어 이중 환불이 될 수 있다.
+function shop_pg_part_cancel_unconfirmed($od, $amount, $reason)
+{
+    global $g5, $member;
+
+    $reason = trim(preg_replace('/\s+/', ' ', strip_tags((string) $reason)));
+    if ($reason === '')
+        $reason = '응답 없음';
+
+    $mb_id = isset($member['mb_id']) ? $member['mb_id'] : '';
+    $line = G5_TIME_YMDHIS.' '.$mb_id.' PG '.$od['od_settle_case'].' 부분취소 '.number_format((int) $amount).'원 결과 확인 필요(결제대행사 응답 없음): '.$reason."\n";
+    sql_query(" update {$g5['g5_shop_order_table']}
+                   set od_mod_history = concat(od_mod_history, '".sql_real_escape_string($line)."')
+                 where od_id = '".sql_real_escape_string($od['od_id'])."' ", false);
+
+    alert('결제대행사에 부분취소를 요청했지만 결과를 확인하지 못했습니다. 주문의 환불금액은 바꾸지 않았습니다.\\n\\n'
+        .'결제대행사가 이미 취소했을 수 있습니다. 상점관리자에서 취소 여부를 확인하기 전에는 같은 금액을 다시 요청하지 마십시오(이중 환불 위험). '
+        .'취소된 것이 확인되면 결제상세정보 수정에서 결제취소/환불 금액을 맞춰 주십시오.\\n\\n결제대행사 응답 : '.$reason);
+}
