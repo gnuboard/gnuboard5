@@ -34,6 +34,28 @@ define('G5_KCP_REST_PRIVATE_KEY_PASSWORD', getenv('KCP_PRIVATE_KEY_PASSWORD'));
 
 쇼핑몰설정 → KCP 결제 연동 방식에서 ‘KCP REST API’을 선택하면 활성화된다. ‘KCP 결제 모듈 (기본)’을 선택하면 기존 방식으로 돌아간다. 미설정 상점은 기존 방식을 사용하며, 이전 실험용 `G5_KCP_PAYMENT_API` 상수는 더 이상 전환에 사용하지 않는다. 전환 전 진행 중 결제를 종료하고 미완료 승인/취소를 KCP 관리자에서 대조한다. 과거 거래를 취소할 때도 원거래와 동일한 상점 및 테스트/운영 환경을 사용해야 한다. 사이트코드 자체를 바꾸는 상점 이관은 지원하지 않는다.
 
+### 웹 루트 밖에 파일을 둘 수 없는 호스팅
+
+먼저 호스팅사에 웹 루트 밖 배치가 가능한지 확인한다. 불가능한 경우에만 인증서와 개인키 파일의 내용을 `data/dbconfig.php` 맨 위의 `if (!defined('_GNUBOARD_')) exit;` 바로 아래에 상수로 선언한다. `.pem` 파일을 웹 루트 안에 올리지 않는다.
+
+```php
+<?php
+if (!defined('_GNUBOARD_')) exit;
+define('G5_KCP_REST_CERT', '-----BEGIN CERTIFICATE-----
+(splCert.pem 내용)
+-----END CERTIFICATE-----');
+define('G5_KCP_REST_PRIVATE_KEY', '-----BEGIN ENCRYPTED PRIVATE KEY-----
+(splPrikeyPKCS8.pem 내용)
+-----END ENCRYPTED PRIVATE KEY-----');
+define('G5_KCP_REST_PRIVATE_KEY_PASSWORD', '개인키 비밀번호');
+```
+
+- **파일 끝의 `?>` 뒤에 붙여 넣지 않는다.** PHP로 처리되지 않아 개인키와 비밀번호가 모든 페이지에 그대로 출력된다.
+- 파일의 `-----BEGIN`부터 `-----END …-----`까지 그대로 붙여 넣는다. 경로나 `file://` 주소는 사용할 수 없다.
+- 이 상수를 선언하면 `G5_KCP_REST_CERT_PATH`, `G5_KCP_REST_PRIVATE_KEY_PATH`보다 우선한다.
+- `dbconfig.php`에 문법 오류가 있으면 사이트 전체가 중단되므로 수정 전에 백업한다. 백업 파일은 웹 루트 안에 남기지 않는다.
+- 이 파일이 유출되면 개인키와 비밀번호가 함께 노출된다. 다른 계정이 읽지 못하도록 권한을 제한하고, 유출이 의심되면 KCP에서 개인키를 폐기하고 재발급받는다.
+
 ## 주문 안전성 및 오류 처리
 
 PC REST 결제는 인증창 호출 전에 주문 임시저장과 토큰 발급을 수행한다. PC·모바일 모두 기존 주문 상태 잠금과 승인 응답 저장을 사용한다. 승인 금액은 주문 최종 계산값 또는 개인결제 DB 금액이며, 세션 주문번호와 저장한 결제수단을 검증한다. API에는 `ordr_mony`, `ordr_no`, `pay_type`을 보내고 반환된 거래번호·금액·수단도 대조한다. 카드 포인트/쿠폰 결제는 `card_mny`가 아닌 전체 `amount`로 확인한다.

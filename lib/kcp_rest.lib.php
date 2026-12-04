@@ -23,6 +23,8 @@ function kcp_rest_config()
         'test' => !empty($default['de_card_test']),
         'cert' => defined('G5_KCP_REST_CERT_PATH') ? G5_KCP_REST_CERT_PATH : '',
         'key' => defined('G5_KCP_REST_PRIVATE_KEY_PATH') ? G5_KCP_REST_PRIVATE_KEY_PATH : '',
+        'cert_pem' => defined('G5_KCP_REST_CERT') ? G5_KCP_REST_CERT : '',
+        'key_pem' => defined('G5_KCP_REST_PRIVATE_KEY') ? G5_KCP_REST_PRIVATE_KEY : '',
         'password' => defined('G5_KCP_REST_PRIVATE_KEY_PASSWORD') ? G5_KCP_REST_PRIVATE_KEY_PASSWORD : ''
     );
 }
@@ -59,10 +61,20 @@ class G5_KCP_REST_Client
         return $data;
     }
 
+    // 웹 루트 밖에 파일을 둘 수 없으면 PHP 상수로 선언한 PEM 내용을 사용한다.
+    function secret($name)
+    {
+        if (!isset($this->config[$name.'_pem']) || $this->config[$name.'_pem'] === '') return $this->secret_file($this->config[$name]);
+        $pem = $this->config[$name.'_pem'];
+        // OpenSSL 함수는 file:// 문자열을 파일로 읽으므로 PEM 내용만 허용한다.
+        if (!is_string($pem) || strpos(ltrim($pem), '-----BEGIN ') !== 0) throw new Exception('KCP credential PEM');
+        return trim($pem);
+    }
+
     function credentials($site)
     {
         if (!preg_match('/\A[A-Z0-9]{5}\z/D', $site) || !function_exists('openssl_x509_read')) throw new Exception('KCP configuration');
-        $cert = $this->secret_file($this->config['cert']);
+        $cert = $this->secret('cert');
         if (!@openssl_x509_read($cert)) throw new Exception('KCP certificate');
         return array('site_cd'=>$site, 'kcp_cert_info'=>str_replace(array("\r", "\n"), '', trim($cert)));
     }
@@ -76,8 +88,8 @@ class G5_KCP_REST_Client
 
     function private_key()
     {
-        $key = @openssl_pkey_get_private($this->secret_file($this->config['key']), $this->config['password']);
-        if (!$key || !openssl_x509_check_private_key($this->secret_file($this->config['cert']), $key)) throw new Exception('KCP private key');
+        $key = @openssl_pkey_get_private($this->secret('key'), $this->config['password']);
+        if (!$key || !openssl_x509_check_private_key($this->secret('cert'), $key)) throw new Exception('KCP private key');
         $details = openssl_pkey_get_details($key);
         if ($details['type'] !== OPENSSL_KEYTYPE_RSA) throw new Exception('KCP RSA key required');
         return $key;
