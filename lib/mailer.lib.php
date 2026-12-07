@@ -33,6 +33,13 @@ function mailer($fname, $fmail, $to, $subject, $content, $type=0, $file="", $cc=
                 $mail->Port = G5_SMTP_PORT;
         }
         $mail->CharSet = 'UTF-8';
+        // PHP 8.0부터 mail()은 직접 추가하는 To/Subject 헤더와 헤더-본문 구분에 CRLF를 사용한다.
+        // PHPMailer 5.2 기본 줄바꿈(LF)과 섞이면 일부 MTA에서 헤더가 깨지므로 CRLF로 맞춘다.
+        // mail.mixed_lf_and_crlf가 켜져 있으면 PHP가 LF를 사용하므로 기본값(LF)을 유지한다.
+        if ($mail->Mailer === 'mail'
+            && ((PHP_VERSION_ID >= 80000 && !ini_get('mail.mixed_lf_and_crlf')) || stripos(PHP_OS, 'WIN') === 0)) {
+            $mail->LE = "\r\n";
+        }
         $mail->From = $fmail;
         $mail->FromName = $fname;
         $mail->Subject = $subject;
