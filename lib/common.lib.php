@@ -3426,15 +3426,26 @@ function delete_editor_thumbnail($contents)
     for($i=0; $i<$matchs_cnt; $i++) {
         // 이미지 path 구함
         $imgurl = @parse_url($matchs[1][$i]);
-        // $srcfile = dirname(G5_PATH).$imgurl['path'];
-        $srcfile = (G5_PATH).$imgurl['path'];
+        if(empty($imgurl['path'])) continue;
+
+        // 하위 폴더에 설치한 경우 썸네일 생성(get_view_thumbnail)과 같은 방식으로 설치 폴더 경로를 제외
+        $data_path = $imgurl['path'];
+        if(strpos($data_path, '/'.G5_DATA_DIR.'/') != 0)
+            $data_path = preg_replace('/^\/.*\/'.G5_DATA_DIR.'/', '/'.G5_DATA_DIR, $data_path);
+
+        $srcfile = G5_PATH.$data_path;
         if(!preg_match('/(\.jpe?g|\.gif|\.png|\.webp)$/i', $srcfile)) continue;
         $filename = preg_replace("/\.[^\.]+$/i", "", basename($srcfile));
         $filepath = dirname($srcfile);
-        $files = glob($filepath.'/thumb-'.$filename.'*');
+        $thumb_prefix = $filepath.'/thumb-'.$filename.'_';
+
+        // 본문에 입력된 경로이므로 glob 특수문자를 일반 문자로 처리하고, 이 이미지의 썸네일(thumb-파일명_가로x세로.확장자)만 삭제
+        $files = glob(preg_replace('/[*?\[]/', '[$0]', $thumb_prefix).'*');
         if (is_array($files)) {
-            foreach($files as $filename)
-                unlink($filename);
+            foreach($files as $file) {
+                if(preg_match('/^[\d.]*x[\d.]*\.(jpe?g|gif|png|webp)$/i', substr($file, strlen($thumb_prefix))))
+                    unlink($file);
+            }
         }
     }
 

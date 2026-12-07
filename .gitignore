@@ -31,4 +31,6 @@ initests01/
 SIRsoft000/
 config.php
 pma/
+
+/dist/
 /extend/demo_pg.extend.php
