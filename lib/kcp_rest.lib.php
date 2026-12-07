@@ -29,6 +29,17 @@ function kcp_rest_config()
     );
 }
 
+// PHP curl 확장이 cURL 7.34 미만 헤더로 빌드되면 실제 라이브러리가 TLS 1.2를 지원해도 상수가 없다.
+// 이때는 실행 중인 libcurl이 7.34 이상인 경우에만 libcurl의 CURL_SSLVERSION_TLSv1_2 값(6)을 사용한다.
+function kcp_rest_curl_tls12()
+{
+    if (defined('CURL_SSLVERSION_TLSv1_2')) return CURL_SSLVERSION_TLSv1_2;
+    if (!function_exists('curl_version')) return false;
+    $version = curl_version();
+    if (!is_array($version) || !isset($version['version_number']) || $version['version_number'] < 0x072200) return false;
+    return 6;
+}
+
 class G5_KCP_REST_Client
 {
     var $config;
@@ -97,7 +108,8 @@ class G5_KCP_REST_Client
 
     function post($operation, $data)
     {
-        if (!function_exists('curl_init') || !defined('CURL_SSLVERSION_TLSv1_2')) throw new Exception('KCP requires cURL TLS 1.2');
+        $tls12 = kcp_rest_curl_tls12();
+        if (!function_exists('curl_init') || $tls12 === false) throw new Exception('KCP requires cURL TLS 1.2');
         $body = json_encode($data);
         if ($body === false) throw new Exception('KCP JSON request');
         $ch = curl_init($this->endpoint($operation));
@@ -105,7 +117,7 @@ class G5_KCP_REST_Client
             CURLOPT_HTTPHEADER=>array('Content-Type: application/json; charset=utf-8'),
             CURLOPT_RETURNTRANSFER=>true, CURLOPT_CONNECTTIMEOUT=>10, CURLOPT_TIMEOUT=>45,
             CURLOPT_SSL_VERIFYPEER=>true, CURLOPT_SSL_VERIFYHOST=>2,
-            CURLOPT_SSLVERSION=>CURL_SSLVERSION_TLSv1_2, CURLOPT_FOLLOWLOCATION=>false));
+            CURLOPT_SSLVERSION=>$tls12, CURLOPT_FOLLOWLOCATION=>false));
         $raw = curl_exec($ch);
         $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
