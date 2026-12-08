@@ -718,6 +718,7 @@ if ($install_file_write_error || !$install_file_closed) {
 
 <?php
 // data 디렉토리 및 하위 디렉토리에서는 .htaccess .htpasswd .php .phtml .html .htm .inc .cgi .pl .phar 파일을 실행할수 없게함.
+// 확장자 없는 업로드 파일을 브라우저가 문서로 추측하지 않도록 nosniff 헤더를 붙인다(mod_headers 사용 시, KVE-2026-3495).
 $htaccess_file = $data_path.'/.htaccess';
 $install_file_write_error = false;
 $f = @fopen($htaccess_file, 'w');
@@ -731,6 +732,9 @@ $str = <<<EOD
 Order allow,deny
 Deny from all
 </FilesMatch>
+<IfModule mod_headers.c>
+Header set X-Content-Type-Options "nosniff"
+</IfModule>
 RedirectMatch 403 /session/.*
 EOD;
 install_file_write($f, $str);

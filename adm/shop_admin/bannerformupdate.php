@@ -13,6 +13,11 @@ else
 
 check_admin_token();
 
+// 배너 이미지는 확장자 없이 저장되므로 DB에 쓰기 전에 이미지인지 확인한다. (KVE-2026-3495)
+if ($w == "" || $w == "u") {
+    admin_check_upload_images(array('bn_bimg'), '배너에는 이미지 파일(GIF, JPG, PNG, BMP, WEBP)만 등록할 수 있습니다.');
+}
+
 @mkdir(G5_DATA_PATH."/banner", G5_DIR_PERMISSION);
 @chmod(G5_DATA_PATH."/banner", G5_DIR_PERMISSION);
 

@@ -12,6 +12,11 @@ else
 
 check_admin_token();
 
+// 이벤트 이미지는 확장자 없이 저장되므로 DB에 쓰기 전에 이미지인지 확인한다. (KVE-2026-3495)
+if ($w == "" || $w == "u") {
+    admin_check_upload_images(array('ev_mimg', 'ev_himg', 'ev_timg'), '이벤트 이미지에는 이미지 파일(GIF, JPG, PNG, BMP, WEBP)만 등록할 수 있습니다.');
+}
+
 @mkdir(G5_DATA_PATH."/event", G5_DIR_PERMISSION);
 @chmod(G5_DATA_PATH."/event", G5_DIR_PERMISSION);
 

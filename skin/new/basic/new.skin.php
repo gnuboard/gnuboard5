@@ -48,6 +48,7 @@ add_stylesheet('<link rel="stylesheet" href="'.$new_skin_url.'/style.css">', 0);
 <input type="hidden" name="bo_table" value="<?php echo $bo_table; ?>">
 <input type="hidden" name="page"     value="<?php echo $page; ?>">
 <input type="hidden" name="pressed"  value="">
+<input type="hidden" name="token"    value="<?php echo get_token(); ?>">
 
 <?php if ($is_admin) { ?>
 <div class="admin_new_btn">

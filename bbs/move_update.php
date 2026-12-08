@@ -8,6 +8,12 @@ $count_chk_bo_table = (isset($_POST['chk_bo_table']) && is_array($_POST['chk_bo_
 if ($is_admin != 'board' && $is_admin != 'group' && $is_admin != 'super')
     alert_close('게시판 관리자 이상 접근이 가능합니다.');
 
+// 다른 사이트에서 관리자 브라우저로 보낸 요청을 막는다. 이동·복사 폼(bbs/move.php)이 토큰을 함께 보낸다. (KVE-2026-3496)
+if ($_SERVER['REQUEST_METHOD'] !== 'POST')
+    alert('올바른 방법으로 이용해 주십시오.');
+check_request_origin(G5_BBS_URL);
+check_token();
+
 if ($sw != 'move' && $sw != 'copy')
     alert('sw 값이 제대로 넘어오지 않았습니다.');
 
