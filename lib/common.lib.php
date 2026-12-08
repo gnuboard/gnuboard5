@@ -4486,6 +4486,56 @@ function is_disallowed_active_filename($filename)
     return (bool) preg_match('/\.(?:svgz?|xhtml|xht|xml|xsl|xslt|mht|mhtml|htc)(?:[. :]|$)/i', $filename);
 }
 
+// 관리자 화면의 이미지 슬롯 업로드를 검사하고, 허용된 이미지면 확장자를 돌려준다(아니면 빈 문자열).
+// FAQ·내용·이벤트·배너·로고 이미지는 확장자 없는 이름으로 data/에 저장되어 웹 서버가 Content-Type을 붙이지 않으므로,
+// 파일 앞부분이 실제 이미지 서명인지와 브라우저·PHP가 실행할 수 있는 태그가 없는지를 함께 확인한다. (KVE-2026-3495)
+function get_admin_upload_image_ext($tmp_file)
+{
+    if (!is_string($tmp_file) || $tmp_file === '' || !@is_file($tmp_file) || @filesize($tmp_file) < 12) {
+        return '';
+    }
+
+    $size = @getimagesize($tmp_file);
+    if (!is_array($size) || empty($size[2])) {
+        return '';
+    }
+
+    // 기존 배너·쿠폰 이미지가 BMP를 받아 왔으므로 호환을 위해 BMP도 허용한다.
+    $allowed = array(IMAGETYPE_GIF => 'gif', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_BMP => 'bmp');
+    if (defined('IMAGETYPE_WEBP')) {
+        $allowed[IMAGETYPE_WEBP] = 'webp';
+    }
+    if (!isset($allowed[$size[2]])) {
+        return '';
+    }
+
+    $head = @file_get_contents($tmp_file, false, null, 0, 8192);
+    if (!is_string($head) || strlen($head) < 12) {
+        return '';
+    }
+
+    // getimagesize()와 별개로 파일 첫 바이트가 형식 서명과 일치해야 브라우저가 문서로 해석하지 않는다.
+    $signatures = array(
+        'gif' => '/^GIF8[79]a/',
+        'jpg' => '/^\xFF\xD8\xFF/',
+        'png' => '/^\x89PNG\r\n\x1A\n/',
+        'bmp' => '/^BM/',
+        'webp' => '/^RIFF.{4}WEBP/s',
+    );
+    $ext = $allowed[$size[2]];
+    if (!preg_match($signatures[$ext], $head)) {
+        return '';
+    }
+
+    // 이미지 헤더 안팎에 문서·스크립트 태그를 섞은 파일(폴리글랏)도 거부한다.
+    // 압축된 이미지 자료에서 우연히 나올 수 있는 두 글자 '<?'는 오탐이 잦아 검사하지 않는다.
+    if (preg_match('/<\?php|<\?=|<script|<html|<body|<svg|<iframe|<!doctype|<\?xml-stylesheet/i', $head)) {
+        return '';
+    }
+
+    return $ext;
+}
+
 // 기존 스킨 및 플러그인과의 호환을 위한 SVG 검사 함수
 function is_disallowed_svg_filename($filename)
 {
@@ -5217,6 +5267,9 @@ function g5_check_data_htaccess($data_path='')
 Order allow,deny
 Deny from all
 </FilesMatch>
+<IfModule mod_headers.c>
+Header set X-Content-Type-Options "nosniff"
+</IfModule>
 RedirectMatch 403 /session/.*
 EOD;
 

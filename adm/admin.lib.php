@@ -570,6 +570,30 @@ function admin_clear_member_certification($mb_id)
     return true;
 }
 
+// 관리자 이미지 업로드 필드를 저장 전에 검사한다. 하나라도 이미지가 아니면 아무것도 저장하지 않고 중단한다. (KVE-2026-3495)
+// 반환값: 업로드된 필드별 확장자(gif, jpg, png, bmp, webp) 배열
+function admin_check_upload_images($fields, $msg = '')
+{
+    $exts = array();
+
+    foreach ((array) $fields as $field) {
+        if (empty($_FILES[$field]['name'])) {
+            continue;
+        }
+
+        $tmp_file = isset($_FILES[$field]['tmp_name']) ? $_FILES[$field]['tmp_name'] : '';
+        $ext = (is_string($tmp_file) && $tmp_file !== '' && is_uploaded_file($tmp_file)) ? get_admin_upload_image_ext($tmp_file) : '';
+
+        if ($ext === '') {
+            alert($msg ? $msg : '이미지 파일(GIF, JPG, PNG, BMP, WEBP)만 등록할 수 있습니다.');
+        }
+
+        $exts[$field] = $ext;
+    }
+
+    return $exts;
+}
+
 // POST로 넘어온 토큰과 세션에 저장된 토큰 비교
 function check_admin_token()
 {

@@ -27,6 +27,8 @@ foreach ($logo_img_fields as $logo_img_field) {
         }
     }
 }
+// 로고는 고정 이름(확장자 없음)으로 저장되므로 파일 내용이 이미지인지 확인한다. (KVE-2026-3495)
+admin_check_upload_images($logo_img_fields, '로고에는 이미지 파일(GIF, JPG, PNG, BMP, WEBP)만 등록할 수 있습니다.');
 
 if (! empty($_POST['logo_img_del']))  @unlink(G5_DATA_PATH."/common/logo_img");
 if (! empty($_POST['logo_img_del2']))  @unlink(G5_DATA_PATH."/common/logo_img2");

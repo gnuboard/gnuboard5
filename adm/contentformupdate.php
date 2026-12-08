@@ -14,6 +14,11 @@ if ($w == 'd') {
 
 check_admin_token();
 
+// 상단/하단 이미지는 확장자 없이 저장되므로 DB에 쓰기 전에 이미지인지 확인한다. (KVE-2026-1806, KVE-2026-3495)
+if ($w == "" || $w == "u") {
+    admin_check_upload_images(array('co_himg', 'co_timg'), '상단/하단 이미지에는 이미지 파일(GIF, JPG, PNG, BMP, WEBP)만 등록할 수 있습니다.');
+}
+
 $co_row = array('co_id' => '', 'co_include_head' => '', 'co_include_tail' => '');
 
 if ($w == "" || $w == "u") {
@@ -156,20 +161,6 @@ if (function_exists('get_admin_captcha_by')) {
 g5_delete_cache_by_prefix('content-' . $co_id . '-');
 
 if ($w == "" || $w == "u") {
-    foreach (array('co_himg', 'co_timg') as $content_img_field) {
-        if (empty($_FILES[$content_img_field]['name']) || empty($_FILES[$content_img_field]['tmp_name']))
-            continue;
-
-        // 상단/하단 이미지 슬롯에는 이미지만 허용하고, 실행 가능한 태그가 담긴 파일은 거부한다.
-        $tmp_file = $_FILES[$content_img_field]['tmp_name'];
-        $is_valid_image = @getimagesize($tmp_file);
-        $head_bytes = @file_get_contents($tmp_file, false, null, 0, 8192);
-
-        if ($is_valid_image === false || ($head_bytes !== false && preg_match('/<\?php|<\?=|<\?|<script/i', $head_bytes))) {
-            alert('상단/하단 이미지에는 이미지 파일만 등록할 수 있습니다.');
-        }
-    }
-
     if ($_FILES['co_himg']['name']) {
         $dest_path = G5_DATA_PATH . "/content/" . $co_id . "_h";
         @move_uploaded_file($_FILES['co_himg']['tmp_name'], $dest_path);

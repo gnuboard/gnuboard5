@@ -6,6 +6,12 @@ include_once('./_common.php');
 if ($is_admin != 'super')
     alert("최고관리자만 접근이 가능합니다.");
 
+// 다른 사이트에서 관리자 브라우저로 보낸 요청을 막는다. 새글 스킨(new.skin.php)의 목록 폼이 토큰을 함께 보낸다. (KVE-2026-3496)
+if ($_SERVER['REQUEST_METHOD'] !== 'POST')
+    alert('올바른 방법으로 이용해 주십시오.');
+check_request_origin(G5_BBS_URL.'/new.php');
+check_token();
+
 $board = array('bo_table'=>'');
 $save_bo_table = array();
 $save_wr_id = array();

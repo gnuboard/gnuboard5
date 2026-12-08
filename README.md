@@ -64,6 +64,7 @@
 1. 파일과 데이터베이스를 백업합니다.
 2. 새 버전의 파일을 덮어씁니다. 바로 이전 버전을 사용 중이면 해당 릴리스의 `*.patch.zip`을 적용할 수 있습니다. `data` 디렉터리와 DB 설정 파일은 보존합니다.
 3. 건너뛴 버전을 포함해 각 버전의 안내 문서(`docs/release-<버전>.md` 또는 [GitHub Releases](https://github.com/gnuboard/gnuboard5/releases))에서 삭제 대상 파일과 필요한 조치를 확인합니다.
+   관리자 화면에 나오지 않고 서버 파일에 직접 적어야 하는 설정은 [서버 설정 모음](docs/server-settings.md)에서 함께 확인합니다.
 4. DB 변경이 포함된 버전이면 관리자 메뉴 **환경설정 → DB업그레이드**에서 변경 내용을 확인하고 실행합니다.
 
 ## 문서와 지원
@@ -72,6 +73,7 @@
 - [그누보드5 공식 매뉴얼](https://sir.kr/manuals/g5/1)
 - [그누보드5 Q&A](https://sir.kr/questions?s_tag=%EA%B7%B8%EB%88%84%EB%B3%B4%EB%93%9C5)
 - 버전별 변경·업데이트 안내: [`docs/`](docs/)의 `release-<버전>.md`, [GitHub Releases](https://github.com/gnuboard/gnuboard5/releases)
+- 버전별로 추가된 서버 설정(상수·훅·`data/.htaccess`): [서버 설정 모음](docs/server-settings.md)
 - 개발자용 DB 마이그레이션 규칙: [데이터베이스 마이그레이션 문서](docs/database-migrations.md)
 - 보안 취약점 신고: [`SECURITY.md`](SECURITY.md)
 
