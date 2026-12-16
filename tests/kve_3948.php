@@ -1,7 +1,7 @@
 <?php
 if (PHP_SAPI !== 'cli') exit;
 // KVE-2026-3948: 포인트 차감이 회원 단위 잠금 안에서 중복·잔액을 확인하는지, 잔액이 모자라거나 잠금을
-// 얻지 못하면 차감하지 않는지, 다운로드·글읽기·주문 포인트 차감이 이 함수를 쓰는지 확인한다.
+// 얻지 못하면 차감하지 않는지(적립은 잠금 실패에도 기록), 다운로드·글읽기·주문 포인트 차감이 이 함수를 쓰는지 확인한다.
 // DB에 접근하지 않는다. lib/common.lib.php의 insert_point 계열 함수만 떼어 메모리 DB 모의 객체로 실행한다.
 // 실제 동시 요청 재현은 설치본 검증에서 한다.
 // php tests/kve_3948.php
@@ -92,6 +92,9 @@ check(get_point_sum('u1') === 200, '재다운로드 후 잔액 그대로');
 reset_db(300);
 $other_locks['g5pt_m_'.md5('u1')] = true;
 check(insert_point_if_enough('u1', -100, 'd', 'free', 8, '다운로드') === -2 && get_point_sum('u1') === 300, '잠금 실패: 차감하지 않고 거부');
+// 적립(글읽기·다운로드 포인트 양수)은 잔액과 무관하므로 잠금을 얻지 못해도 막지 않고 기존처럼 기록한다.
+check(insert_point_if_enough('u1', 10, 'r', 'free', 9, '읽기') === 1 && get_point_sum('u1') === 310, '잠금 실패: 적립은 거부하지 않고 기록');
+check(insert_point_if_enough('u1', 10, 'r', 'free', 9, '읽기') === -1 && get_point_sum('u1') === 310, '잠금 실패: 같은 글 재적립은 중복으로 건너뜀');
 // 회원 단위 잠금이어서 다른 글이라도 같은 잠금을 쓴다.
 check(strpos($code, "'g5pt_m_' . md5(\$mb_id)") !== false, '잠금 이름이 회원 단위(g5pt_m_+md5(mb_id))');
 

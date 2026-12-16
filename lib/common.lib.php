@@ -1274,7 +1274,8 @@ function get_yn_select($name, $selected='1', $event='')
 
 
 // 포인트 차감. 회원 단위 잠금 안에서 잔액을 다시 확인해 모자라면 차감하지 않는다(KVE-2026-3948).
-// 반환: 1 차감, -1 이미 차감한 내역, -2 잔액 부족 또는 잠금 실패, 0 포인트 미사용 등 처리 안 함
+// 반환: 1 차감(적립), -1 이미 처리한 내역, -2 잔액 부족 또는 차감 중 잠금 실패, 0 포인트 미사용 등 처리 안 함
+// 적립(양수)은 잔액과 무관하므로 잠금을 얻지 못해도 기존 insert_point처럼 기록한다.
 function insert_point_if_enough($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0)
 {
     return insert_point($mb_id, $point, $content, $rel_table, $rel_id, $rel_action, $expire, true);
@@ -1304,7 +1305,8 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
     // 글별 잠금이면 서로 다른 글의 동시 차감이 모두 잔액 확인을 통과하고 mb_point 갱신이 덮어써진다.
     $point_lock_name = 'g5pt_m_' . md5($mb_id);
     $lock_row = sql_fetch(" select get_lock('$point_lock_name', 5) as got_lock ");
-    if ($require_enough && empty($lock_row['got_lock'])) {
+    // 차감일 때만 잠금 실패를 거부한다. 적립 게시판(글읽기·다운로드 포인트 양수)까지 막지 않는다.
+    if ($require_enough && $point < 0 && empty($lock_row['got_lock'])) {
         return -2;
     }
 
