@@ -1726,8 +1726,14 @@ function get_sideview($mb_id, $name='', $email='', $homepage='')
         return $cache['id:' . $mb_id];
     }
 
-    $email = get_string_encrypt($email);
-    $email = get_text($email);
+    // KVE-2026-3787: 메일보내기 링크에 이메일(복호화 가능한 암호문 포함)을 넣지 않는다.
+    // 회원은 아이디만 넣고 수신 주소는 formmail.php가 DB에서 조회한다.
+    // 비회원 글쓴이·주문자는 서버 비밀키로 인증한 일회 암호문(무작위 IV)만 넣는다.
+    $email_link = '';
+    if ($email) {
+        $email_link = $mb_id ? 'mb_id=' . urlencode($mb_id) : g5_formmail_recipient_encode('e', $email);
+        $email_link = $email_link === '' ? '' : ($mb_id ? $email_link : 'email=' . $email_link);
+    }
 
     $homepage = set_http(clean_xss_tags($homepage));
     $homepage = get_text($homepage);
@@ -1784,8 +1790,8 @@ function get_sideview($mb_id, $name='', $email='', $homepage='')
         $menus['memo'] = '<a href="' . G5_BBS_URL . '/memo_form.php?me_recv_mb_id=' . $mb_id . '" rel="nofollow" onclick="win_memo(this.href); return false;">쪽지보내기</a>';
     }
 
-    if ($email) {
-        $menus['email'] = '<a href="' . G5_BBS_URL . '/formmail.php?mb_id=' . $mb_id . '&amp;name=' . urlencode($name) . '&amp;email=' . $email . '" onclick="win_email(this.href); return false;" rel="nofollow">메일보내기</a>';
+    if ($email_link) {
+        $menus['email'] = '<a href="' . G5_BBS_URL . '/formmail.php?' . $email_link . '&amp;name=' . urlencode($name) . '" onclick="win_email(this.href); return false;" rel="nofollow">메일보내기</a>';
     }
 
     if ($homepage) {
@@ -4963,6 +4969,83 @@ function check_vaild_callback($callback){
    } else {
              return true;
    }
+}
+
+// KVE-2026-3787: 폼메일 수신자 암호문. 고정 키 덧셈 방식(str_encrypt)은 평문을 아는 암호문 하나로
+// 키가 드러나므로, 서버 비밀키에서 나눈 키로 AES-256-CBC(무작위 IV) 암호화 후 HMAC-SHA256으로 인증한다.
+// $type은 'm'(회원 아이디) 또는 'e'(비회원 이메일). 비밀키나 openssl이 없으면 만들지 않는다.
+function g5_formmail_recipient_keys()
+{
+    $secret = (defined('G5_TOKEN_ENCRYPTION_KEY') && G5_TOKEN_ENCRYPTION_KEY) ? G5_TOKEN_ENCRYPTION_KEY
+        : ((defined('G5_MYSQL_PASSWORD') && G5_MYSQL_PASSWORD) ? G5_MYSQL_PASSWORD : '');
+    if ($secret === '' || !function_exists('openssl_encrypt') || !function_exists('random_bytes')) {
+        return false;
+    }
+    return array(
+        hash_hmac('sha256', 'g5_formmail_recipient_enc', $secret, true),
+        hash_hmac('sha256', 'g5_formmail_recipient_mac', $secret, true),
+    );
+}
+
+function g5_formmail_recipient_encode($type, $value)
+{
+    $keys = g5_formmail_recipient_keys();
+    if (!$keys || !in_array($type, array('m', 'e'), true) || !is_string($value) || $value === '') {
+        return '';
+    }
+    try {
+        $iv = random_bytes(16);
+    } catch (Exception $e) {
+        return '';
+    }
+    $cipher = openssl_encrypt($type . ':' . $value, 'aes-256-cbc', $keys[0], OPENSSL_RAW_DATA, $iv);
+    if ($cipher === false) {
+        return '';
+    }
+    $mac = hash_hmac('sha256', $iv . $cipher, $keys[1], true);
+    return rtrim(strtr(base64_encode($iv . $mac . $cipher), '+/', '-_'), '=');
+}
+
+// 인증에 성공하면 array(type, value), 아니면 false
+function g5_formmail_recipient_decode($token)
+{
+    $keys = g5_formmail_recipient_keys();
+    if (!$keys || !is_string($token) || $token === '' || strlen($token) > 1024 || !preg_match('/\A[A-Za-z0-9_-]+\z/', $token)) {
+        return false;
+    }
+    $raw = base64_decode(strtr($token, '-_', '+/'), true);
+    if ($raw === false || strlen($raw) < 64 || (strlen($raw) - 48) % 16 !== 0) {
+        return false;
+    }
+    $iv = substr($raw, 0, 16);
+    $mac = substr($raw, 16, 32);
+    $cipher = substr($raw, 48);
+    if (!hash_equals(hash_hmac('sha256', $iv . $cipher, $keys[1], true), $mac)) {
+        return false;
+    }
+    $plain = openssl_decrypt($cipher, 'aes-256-cbc', $keys[0], OPENSSL_RAW_DATA, $iv);
+    if (!is_string($plain) || !preg_match('/\A([me]):(.+)\z/s', $plain, $m)) {
+        return false;
+    }
+    return array($m[1], $m[2]);
+}
+
+// 폼메일 수신 회원을 확인한다. 보낼 수 있으면 회원 정보, 아니면 오류 문구.
+function g5_formmail_recipient_member($mb_id)
+{
+    global $is_admin;
+
+    $mb = get_member($mb_id);
+    if (empty($mb['mb_id'])) {
+        return '회원정보가 존재하지 않습니다.\\n\\n탈퇴한 회원일 수 있습니다.';
+    }
+    if ($is_admin != 'super' && (!$mb['mb_open'] || $mb['mb_leave_date'] || $mb['mb_intercept_date'])) {
+        return '정보공개를 하지 않았거나 메일을 받을 수 없는 회원입니다.';
+    }
+    if (!get_email_address($mb['mb_email'])) {
+        return '이메일이 올바르지 않습니다.';
+    }
+    return $mb;
 }
 
 // 문자열 암복호화
