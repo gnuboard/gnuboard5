@@ -32,6 +32,14 @@ function g5_migration_replace_placeholders($sql)
     $fallbacks = array(
         'abuse_rate_table' => G5_TABLE_PREFIX . 'abuse_rate',
         'member_auto_login_table' => G5_TABLE_PREFIX . 'member_auto_login',
+        'member_cert_history_table' => G5_TABLE_PREFIX . 'member_cert_history',
+        'new_win_table' => G5_TABLE_PREFIX . 'new_win',
+        'poll_table' => G5_TABLE_PREFIX . 'poll',
+        // 쇼핑몰 테이블 키는 G5_USE_SHOP이 꺼져 있으면 extend/shop.extend.php에서 정의되지 않으므로 기본값을 둔다.
+        'g5_shop_banner_table' => $shop_prefix . 'banner',
+        'g5_shop_category_table' => $shop_prefix . 'category',
+        'g5_shop_event_table' => $shop_prefix . 'event',
+        'g5_shop_item_use_table' => $shop_prefix . 'item_use',
         'g5_shop_cart_table' => $shop_prefix . 'cart',
         'g5_shop_item_table' => $shop_prefix . 'item',
         'g5_shop_order_table' => $shop_prefix . 'order',
