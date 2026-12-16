@@ -31,11 +31,13 @@ foreach ($stubs as $pg => $rel) {
 }
 define('_GNUBOARD_', true);
 define('G5_SHOP_PATH', $shop);
+function get_session($key) { return $key === 'ss_order_id' ? '2026121500000001' : ''; }
 
 function run_cancel($od_pg)
 {
     $GLOBALS['cancelled'] = array();
-    $tno = 'T-'.$od_pg; $pg_price = '1500'; $amount = 1500; $cancel_msg = '쿠폰 이중사용 감지';
+    // 주문 처리는 승인 분기에서 $od_tno = $tno로 둔다. 승인 기록이 없으면 취소하지 않는다(KVE-2026-3784, tests/kve_3784.php).
+    $tno = 'T-'.$od_pg; $od_tno = $tno; $pg_price = '1500'; $amount = 1500; $cancel_msg = '쿠폰 이중사용 감지';
     include $GLOBALS['root'].'/shop/cancel_pg.inc.php';
     // include 뒤의 호출부 코드(주문 삭제·장바구니 복구·포인트 원복)가 이어서 실행되어야 한다.
     return array($GLOBALS['cancelled'], isset($pg_res_cd) ? $pg_res_cd : null, 'after-include');
