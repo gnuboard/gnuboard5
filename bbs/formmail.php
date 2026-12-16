@@ -13,15 +13,28 @@ $mb_id = isset($mb_id) ? get_search_string($mb_id) : '';
 if ($is_member && !$member['mb_open'] && $is_admin != "super" && $member['mb_id'] != $mb_id)
     alert_close('자신의 정보를 공개하지 않으면 다른분에게 메일을 보낼 수 없습니다.\\n\\n정보공개 설정은 회원정보수정에서 하실 수 있습니다.');
 
+// KVE-2026-3787: 수신 주소는 요청에서 받지 않는다. 회원은 DB에서 조회하고,
+// 비회원 글쓴이·주문자는 get_sideview()가 만든 인증 암호문만 받는다.
+$recipient_name = '';
 if ($mb_id)
 {
-    $mb = get_member($mb_id);
-    if (!$mb['mb_id'])
-        alert_close('회원정보가 존재하지 않습니다.\\n\\n탈퇴한 회원일 수 있습니다.');
+    $mb = g5_formmail_recipient_member($mb_id);
+    if (!is_array($mb))
+        alert_close($mb);
 
-    if (!$mb['mb_open'] && $is_admin != "super")
-        alert_close('정보공개를 하지 않았습니다.');
+    $email = g5_formmail_recipient_encode('m', $mb['mb_id']);
+    $recipient_name = get_text($mb['mb_nick']);
 }
+else
+{
+    $recipient = g5_formmail_recipient_decode(isset($email) ? $email : '');
+    if (!$recipient || $recipient[0] !== 'e' || !get_email_address($recipient[1]))
+        alert_close('이메일이 올바르지 않습니다.');
+
+    $email = g5_formmail_recipient_encode('e', get_email_address($recipient[1]));
+}
+if (!$email)
+    alert_close('메일 수신 정보를 만들 수 없습니다. 관리자에게 문의하시기 바랍니다.');
 
 $sendmail_count = (int)get_session('ss_sendmail_count') + 1;
 if ($sendmail_count > 3)
@@ -30,17 +43,8 @@ if ($sendmail_count > 3)
 $g5['title'] = '메일 쓰기';
 include_once(G5_PATH.'/head.sub.php');
 
-$email_enc = new str_encrypt();
-$email_dec = $email_enc->decrypt($email);
-
-$email = get_email_address($email_dec);
-if(!$email)
-    alert_close('이메일이 올바르지 않습니다.');
-
-$email = $email_enc->encrypt($email);
-
-if (!$name)
-    $name = $email;
+if (!$name || !is_string($name))
+    $name = $recipient_name !== '' ? $recipient_name : '글쓴이';
 else
     $name = get_text(stripslashes($name), true);
 

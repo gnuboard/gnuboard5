@@ -358,6 +358,10 @@ $order_price = $tot_od_price + $send_cost + $send_cost2 - $tot_sc_cp_price - $od
 
 $od_status = '주문';
 $od_tno    = '';
+// PG 승인 결과 변수는 요청값(common.php의 extract)을 쓰지 않고 각 결제 분기의 PG 응답으로만 채운다.
+// 무통장 요청에 넣은 tno·pg_price·od[od_id]로 자동취소가 실행되지 않게 한다. (KVE-2026-3784)
+$tno = $pg_price = $app_no = $od_app_no = $od_receipt_time = '';
+$od = $pp = array();
 
 // PG사의 가상계좌 또는 계좌이체의 자동 현금영수증 초기배열값
 $pg_receipt_infos = array(
@@ -795,11 +799,8 @@ if ($is_member && $od_receipt_point) {
     $point_shortage = false;
 
     if ($lock_acquired) {
-        $current_point = (int) get_point_sum($member['mb_id']);
-
-        if ($current_point >= $od_receipt_point) {
-            insert_point($member['mb_id'], (-1) * $od_receipt_point, "주문번호 $od_id 결제");
-        } else {
+        // 다운로드·글읽기 차감과 같은 회원 단위 잠금 안에서 잔액을 다시 확인한다(KVE-2026-3948).
+        if (insert_point_if_enough($member['mb_id'], (-1) * $od_receipt_point, "주문번호 $od_id 결제") !== 1) {
             $point_shortage = true;
         }
 

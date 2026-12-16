@@ -25,6 +25,9 @@ $cancel_order_id = $cancel_runtime['active'] !== '' ? $cancel_runtime['active'] 
 if (!$toss->getPaymentByOrderId($cancel_order_id)) {
     alert('결제정보를 가져올 수 없습니다.');
 }
+// 주문 처리 자동취소는 이번 요청에서 승인한 paymentKey의 결제만 취소한다. (KVE-2026-3784)
+if (defined('G5_SHOP_PG_AUTO_CANCEL') && (!isset($tno, $toss->responseData['paymentKey']) || !is_scalar($tno) ||
+    (string)$tno === '' || (string)$toss->responseData['paymentKey'] !== (string)$tno)) shop_order_access_fail();
 if ($cancel_runtime['active'] !== '') {
     $cancel_state = shop_order_state_row($cancel_order_id);
     if (!isset($toss->responseData['orderId'],$toss->responseData['paymentKey']) ||

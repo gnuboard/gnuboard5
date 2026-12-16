@@ -1,6 +1,19 @@
 <?php
 if (!defined("_GNUBOARD_")) exit; // 개별 페이지 접근 불가
 include_once(G5_LIB_PATH.'/kcp_rest.lib.php');
+
+// KVE-2026-3785: 취소·에스크로 상태변경은 호출부가 DB의 거래번호로 만든 $kcp_mod_request로만 보낸다.
+// 주문·개인결제 승인 흐름에서는 연동 방식과 무관하게 요청값 req_tx가 pay일 때만 진행한다.
+$kcp_mod = null;
+if (defined('G5_KCP_LEGACY_MOD_REQUEST')) {
+    if (!isset($kcp_mod_request) || !is_array($kcp_mod_request) || !isset($kcp_mod_request['req_tx'], $kcp_mod_request['tno'])
+        || !in_array($kcp_mod_request['req_tx'], array('mod', 'mod_escrow'), true) || (string)$kcp_mod_request['tno'] === '') {
+        alert('취소 요청 정보가 올바르지 않습니다.');
+    }
+    $kcp_mod = $kcp_mod_request;
+} else if (!isset($_POST['req_tx']) || $_POST['req_tx'] !== 'pay') {
+    alert('결제 요청 정보가 올바르지 않습니다. 결제를 다시 진행해 주십시오.', G5_SHOP_URL);
+}
 if (kcp_rest_enabled()) {
     include_once(G5_LIB_PATH.'/shop_order_access.lib.php');
     $access_order_id = isset($_POST['ordr_idxx']) ? $_POST['ordr_idxx'] : '';
@@ -107,6 +120,20 @@ if (kcp_rest_enabled()) {
     /* = -------------------------------------------------------------------------- = */
     $use_pay_method = isset($_POST['use_pay_method']) ? $_POST['use_pay_method'] : ''; // 결제 방법
     $bSucc          = "";                         // 업체 DB 처리 성공 여부
+    $vcnt_yn        = "";                         // 에스크로 상태변경 환불계좌 지정 여부
+    if ($kcp_mod !== null) {
+        // 취소 요청은 요청값이 아니라 호출부가 정한 값만 쓴다.
+        $req_tx   = $kcp_mod['req_tx'];
+        $tno      = (string)$kcp_mod['tno'];
+        $mod_type = isset($kcp_mod['mod_type']) ? (string)$kcp_mod['mod_type'] : '';
+        $mod_desc = isset($kcp_mod['mod_desc']) ? (string)$kcp_mod['mod_desc'] : '';
+        $vcnt_yn  = isset($kcp_mod['vcnt_yn']) ? (string)$kcp_mod['vcnt_yn'] : '';
+        $tran_cd  = '';
+        $amount   = '';
+    } else {
+        $req_tx   = 'pay';
+        $mod_type = $mod_desc = '';
+    }
     /* = -------------------------------------------------------------------------- = */
 	$app_time       = "";                         // 승인시간 (모든 결제 수단 공통)
 	$amount         = "";                         // KCP 실제 거래 금액
@@ -234,7 +261,7 @@ else if ( $req_tx == "mod" )
 /* = -------------------------------------------------------------------------- = */
 /* =   03-3. 에스크로 상태변경 요청                                             = */
 /* = -------------------------------------------------------------------------- = */
-else if ($req_tx = "mod_escrow")
+else if ($req_tx == "mod_escrow")
 {
     $tran_cd = "00200000";
 
@@ -245,8 +272,8 @@ else if ($req_tx = "mod_escrow")
 
     if ($mod_type == "STE1")													// 상태변경 타입이 [배송요청]인 경우
     {
-        $post_deli_numb = isset($_POST['deli_numb']) ? $_POST['deli_numb'] : '';
-        $post_deli_corp = isset($_POST['deli_corp']) ? $_POST['deli_corp'] : '';
+        $post_deli_numb = isset($kcp_mod['deli_numb']) ? $kcp_mod['deli_numb'] : '';
+        $post_deli_corp = isset($kcp_mod['deli_corp']) ? $kcp_mod['deli_corp'] : '';
 
         $c_PayPlus->mf_set_modx_data( "deli_numb",   $post_deli_numb );   // 운송장 번호
         $c_PayPlus->mf_set_modx_data( "deli_corp",   $post_deli_corp );   // 택배 업체명
@@ -255,9 +282,9 @@ else if ($req_tx = "mod_escrow")
     {
         if ($vcnt_yn == "Y")
         {
-            $post_refund_account = isset($_POST['refund_account']) ? $_POST['refund_account'] : '';
-            $post_refund_nm = isset($_POST['refund_nm']) ? $_POST['refund_nm'] : '';
-            $post_bank_code = isset($_POST['bank_code']) ? $_POST['bank_code'] : '';
+            $post_refund_account = isset($kcp_mod['refund_account']) ? $kcp_mod['refund_account'] : '';
+            $post_refund_nm = isset($kcp_mod['refund_nm']) ? $kcp_mod['refund_nm'] : '';
+            $post_bank_code = isset($kcp_mod['bank_code']) ? $kcp_mod['bank_code'] : '';
             $c_PayPlus->mf_set_modx_data( "refund_account",   $post_refund_account );      // 환불수취계좌번호
             $c_PayPlus->mf_set_modx_data( "refund_nm",        $post_refund_nm );      // 환불수취계좌주명
             $c_PayPlus->mf_set_modx_data( "bank_code",        $post_bank_code );      // 환불수취은행코드
@@ -452,7 +479,7 @@ if (kcp_rest_enabled()) {
     shop_order_state_approved($access_order_id, array('payload'=>base64_encode(serialize($kcp_snapshot))));
 }
 
-if (isset($tno, $amount, $res_cd) && $tno !== '' && in_array($res_cd, array('0000','V000'), true)) {
+if ($req_tx === 'pay' && isset($tno, $amount, $res_cd) && $tno !== '' && in_array($res_cd, array('0000','V000'), true)) {
     require_once(G5_LIB_PATH.'/shop_pg_approval.lib.php');
     $approval_card = array();
     foreach (shop_pg_approval_card_fields('kcp') as $field) {

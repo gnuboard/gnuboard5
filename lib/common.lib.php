@@ -1273,8 +1273,17 @@ function get_yn_select($name, $selected='1', $event='')
 }
 
 
+// 포인트 차감. 회원 단위 잠금 안에서 잔액을 다시 확인해 모자라면 차감하지 않는다(KVE-2026-3948).
+// 반환: 1 차감(적립), -1 이미 처리한 내역, -2 잔액 부족 또는 차감 중 잠금 실패, 0 포인트 미사용 등 처리 안 함
+// 적립(양수)은 잔액과 무관하므로 잠금을 얻지 못해도 기존 insert_point처럼 기록한다.
+function insert_point_if_enough($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0)
+{
+    return insert_point($mb_id, $point, $content, $rel_table, $rel_id, $rel_action, $expire, true);
+}
+
 // 포인트 부여
-function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0)
+// $require_enough: true면 차감 후 잔액이 음수가 되는 경우 차감하지 않고 -2를 돌려준다.
+function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0, $require_enough=false)
 {
     global $config;
     global $g5;
@@ -1291,18 +1300,19 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
     $mb = sql_fetch(" select mb_id from {$g5['member_table']} where mb_id = '$mb_id' ");
     if (!$mb['mb_id']) { return 0; }
 
-    // 회원포인트
-    $mb_point = get_point_sum($mb_id);
+    // 레이스 컨디션 방지: MyISAM은 트랜잭션을 지원하지 않으므로 MySQL named lock(GET_LOCK)으로
+    // 중복 확인·잔액 조회·INSERT·회원 포인트 갱신 구간을 회원 단위로 직렬화한다(KVE-2026-3948).
+    // 글별 잠금이면 서로 다른 글의 동시 차감이 모두 잔액 확인을 통과하고 mb_point 갱신이 덮어써진다.
+    $point_lock_name = 'g5pt_m_' . md5($mb_id);
+    $lock_row = sql_fetch(" select get_lock('$point_lock_name', 5) as got_lock ");
+    // 차감일 때만 잠금 실패를 거부한다. 적립 게시판(글읽기·다운로드 포인트 양수)까지 막지 않는다.
+    if ($require_enough && $point < 0 && empty($lock_row['got_lock'])) {
+        return -2;
+    }
 
     // 이미 등록된 내역이라면 건너뜀
-    // 레이스 컨디션 방지: MyISAM은 트랜잭션을 지원하지 않으므로 MySQL named lock(GET_LOCK)으로
-    // 검증/INSERT 구간을 직렬화한다. rel 키가 없는 일반 포인트 지급은 락 대상이 아니다.
-    $point_lock_name = '';
     if ($rel_table || $rel_id || $rel_action)
     {
-        $point_lock_name = 'g5pt_' . md5($mb_id.'|'.$rel_table.'|'.$rel_id.'|'.$rel_action);
-        sql_fetch(" select get_lock('$point_lock_name', 5) as got_lock ");
-
         $sql = " select count(*) as cnt from {$g5['point_table']}
                   where mb_id = '$mb_id'
                     and po_rel_table = '$rel_table'
@@ -1313,6 +1323,13 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
             sql_query(" select release_lock('$point_lock_name') ");
             return -1;
         }
+    }
+
+    // 회원포인트(잠금 안에서 조회)
+    $mb_point = get_point_sum($mb_id);
+    if ($require_enough && $point < 0 && $mb_point + $point < 0) {
+        sql_query(" select release_lock('$point_lock_name') ");
+        return -2;
     }
 
     // 포인트 건별 생성
@@ -1355,9 +1372,7 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
     sql_query($sql);
 
     // named lock 해제
-    if ($point_lock_name) {
-        sql_query(" select release_lock('$point_lock_name') ");
-    }
+    sql_query(" select release_lock('$point_lock_name') ");
 
     return 1;
 }
@@ -1726,8 +1741,14 @@ function get_sideview($mb_id, $name='', $email='', $homepage='')
         return $cache['id:' . $mb_id];
     }
 
-    $email = get_string_encrypt($email);
-    $email = get_text($email);
+    // KVE-2026-3787: 메일보내기 링크에 이메일(복호화 가능한 암호문 포함)을 넣지 않는다.
+    // 회원은 아이디만 넣고 수신 주소는 formmail.php가 DB에서 조회한다.
+    // 비회원 글쓴이·주문자는 서버 비밀키로 인증한 일회 암호문(무작위 IV)만 넣는다.
+    $email_link = '';
+    if ($email) {
+        $email_link = $mb_id ? 'mb_id=' . urlencode($mb_id) : g5_formmail_recipient_encode('e', $email);
+        $email_link = $email_link === '' ? '' : ($mb_id ? $email_link : 'email=' . $email_link);
+    }
 
     $homepage = set_http(clean_xss_tags($homepage));
     $homepage = get_text($homepage);
@@ -1784,8 +1805,8 @@ function get_sideview($mb_id, $name='', $email='', $homepage='')
         $menus['memo'] = '<a href="' . G5_BBS_URL . '/memo_form.php?me_recv_mb_id=' . $mb_id . '" rel="nofollow" onclick="win_memo(this.href); return false;">쪽지보내기</a>';
     }
 
-    if ($email) {
-        $menus['email'] = '<a href="' . G5_BBS_URL . '/formmail.php?mb_id=' . $mb_id . '&amp;name=' . urlencode($name) . '&amp;email=' . $email . '" onclick="win_email(this.href); return false;" rel="nofollow">메일보내기</a>';
+    if ($email_link) {
+        $menus['email'] = '<a href="' . G5_BBS_URL . '/formmail.php?' . $email_link . '&amp;name=' . urlencode($name) . '" onclick="win_email(this.href); return false;" rel="nofollow">메일보내기</a>';
     }
 
     if ($homepage) {
@@ -4963,6 +4984,83 @@ function check_vaild_callback($callback){
    } else {
              return true;
    }
+}
+
+// KVE-2026-3787: 폼메일 수신자 암호문. 고정 키 덧셈 방식(str_encrypt)은 평문을 아는 암호문 하나로
+// 키가 드러나므로, 서버 비밀키에서 나눈 키로 AES-256-CBC(무작위 IV) 암호화 후 HMAC-SHA256으로 인증한다.
+// $type은 'm'(회원 아이디) 또는 'e'(비회원 이메일). 비밀키나 openssl이 없으면 만들지 않는다.
+function g5_formmail_recipient_keys()
+{
+    $secret = (defined('G5_TOKEN_ENCRYPTION_KEY') && G5_TOKEN_ENCRYPTION_KEY) ? G5_TOKEN_ENCRYPTION_KEY
+        : ((defined('G5_MYSQL_PASSWORD') && G5_MYSQL_PASSWORD) ? G5_MYSQL_PASSWORD : '');
+    if ($secret === '' || !function_exists('openssl_encrypt') || !function_exists('random_bytes')) {
+        return false;
+    }
+    return array(
+        hash_hmac('sha256', 'g5_formmail_recipient_enc', $secret, true),
+        hash_hmac('sha256', 'g5_formmail_recipient_mac', $secret, true),
+    );
+}
+
+function g5_formmail_recipient_encode($type, $value)
+{
+    $keys = g5_formmail_recipient_keys();
+    if (!$keys || !in_array($type, array('m', 'e'), true) || !is_string($value) || $value === '') {
+        return '';
+    }
+    try {
+        $iv = random_bytes(16);
+    } catch (Exception $e) {
+        return '';
+    }
+    $cipher = openssl_encrypt($type . ':' . $value, 'aes-256-cbc', $keys[0], OPENSSL_RAW_DATA, $iv);
+    if ($cipher === false) {
+        return '';
+    }
+    $mac = hash_hmac('sha256', $iv . $cipher, $keys[1], true);
+    return rtrim(strtr(base64_encode($iv . $mac . $cipher), '+/', '-_'), '=');
+}
+
+// 인증에 성공하면 array(type, value), 아니면 false
+function g5_formmail_recipient_decode($token)
+{
+    $keys = g5_formmail_recipient_keys();
+    if (!$keys || !is_string($token) || $token === '' || strlen($token) > 1024 || !preg_match('/\A[A-Za-z0-9_-]+\z/', $token)) {
+        return false;
+    }
+    $raw = base64_decode(strtr($token, '-_', '+/'), true);
+    if ($raw === false || strlen($raw) < 64 || (strlen($raw) - 48) % 16 !== 0) {
+        return false;
+    }
+    $iv = substr($raw, 0, 16);
+    $mac = substr($raw, 16, 32);
+    $cipher = substr($raw, 48);
+    if (!hash_equals(hash_hmac('sha256', $iv . $cipher, $keys[1], true), $mac)) {
+        return false;
+    }
+    $plain = openssl_decrypt($cipher, 'aes-256-cbc', $keys[0], OPENSSL_RAW_DATA, $iv);
+    if (!is_string($plain) || !preg_match('/\A([me]):(.+)\z/s', $plain, $m)) {
+        return false;
+    }
+    return array($m[1], $m[2]);
+}
+
+// 폼메일 수신 회원을 확인한다. 보낼 수 있으면 회원 정보, 아니면 오류 문구.
+function g5_formmail_recipient_member($mb_id)
+{
+    global $is_admin;
+
+    $mb = get_member($mb_id);
+    if (empty($mb['mb_id'])) {
+        return '회원정보가 존재하지 않습니다.\\n\\n탈퇴한 회원일 수 있습니다.';
+    }
+    if ($is_admin != 'super' && (!$mb['mb_open'] || $mb['mb_leave_date'] || $mb['mb_intercept_date'])) {
+        return '정보공개를 하지 않았거나 메일을 받을 수 없는 회원입니다.';
+    }
+    if (!get_email_address($mb['mb_email'])) {
+        return '이메일이 올바르지 않습니다.';
+    }
+    return $mb;
 }
 
 // 문자열 암복호화

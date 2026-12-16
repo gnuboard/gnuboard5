@@ -52,7 +52,9 @@ if($cancelFlag == "true")
         );
 
         $pro_pay_type = isset($pro_data['P_TYPE']) ? $pro_data['P_TYPE'] : null;
-        if ($pro_oid !== '' && $pro_auth_tid !== '' && $pro_mid === inicis_pro_get_mid($pro_pay_type) && $pro_amount > 0) {
+        // 망취소는 이번 요청에서 승인한 거래(P_APPL_TID = $tno)의 PRO 기록일 때만 한다. (KVE-2026-3784)
+        $pro_cancel_tno = (isset($tno) && is_scalar($tno)) ? inicis_pro_clean_tid((string)$tno) : '';
+        if ($pro_oid !== '' && $pro_auth_tid !== '' && $pro_tid !== '' && $pro_tid === $pro_cancel_tno && $pro_mid === inicis_pro_get_mid($pro_pay_type) && $pro_amount > 0) {
             inicis_pro_audit_write($pro_oid, 'cancel', 'cancel_requested', $pro_audit_values);
             $pro_cancel = inicis_pro_net_cancel($pro_idc, $pro_mid, $pro_auth_tid, $pro_amount, $pro_oid, isset($cancel_msg) ? $cancel_msg : 'DB FAIL', $pro_pay_type);
             if (!empty($pro_cancel['success'])) {

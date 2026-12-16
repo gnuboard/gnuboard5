@@ -160,17 +160,18 @@ if((string)$od['od_tno'] !== '') {
         default:
             require_once('./settle_kcp.inc.php');
 
-            $_POST['tno'] = $od['od_tno'];
-            $_POST['req_tx'] = 'mod';
-            $_POST['mod_type'] = 'STSC';
+            // KVE-2026-3785: 요청값($_POST)을 덮어쓰지 않고, 위에서 소유자·취소 가능 상태를 확인한
+            // DB 거래번호로만 취소 요청을 만든다. pp_ax_hub.php는 이 요청만 취소로 처리한다.
+            $kcp_mod_request = array(
+                'req_tx' => 'mod',
+                'tno' => (string)$od['od_tno'],
+                'mod_type' => 'STSC',
+                'mod_desc' => iconv("utf-8", "euc-kr", '주문자 본인 취소-'.$cancel_memo),
+            );
             if($od['od_escrow']) {
-                $_POST['req_tx'] = 'mod_escrow';
-                $_POST['mod_type'] = 'STE2';
-                if($od['od_settle_case'] == '가상계좌')
-                    $_POST['mod_type'] = 'STE5';
+                $kcp_mod_request['req_tx'] = 'mod_escrow';
+                $kcp_mod_request['mod_type'] = ($od['od_settle_case'] == '가상계좌') ? 'STE5' : 'STE2';
             }
-            $_POST['mod_desc'] = iconv("utf-8", "euc-kr", '주문자 본인 취소-'.$cancel_memo);
-            $_POST['site_cd'] = $default['de_kcp_mid'];
 
             // 취소내역 한글깨짐방지
             setlocale(LC_CTYPE, 'ko_KR.euc-kr');
@@ -181,7 +182,7 @@ if((string)$od['od_tno'] !== '') {
                 try {
                     $rest_client = new G5_KCP_REST_Client(kcp_rest_config());
                     $rest_result = $rest_client->cancel($g_conf_site_cd, array(
-                        'tno'=>$od['od_tno'], 'mod_type'=>$_POST['mod_type'],
+                        'tno'=>$od['od_tno'], 'mod_type'=>$kcp_mod_request['mod_type'],
                         'mod_desc'=>'주문자 본인 취소-'.$cancel_memo,
                         'mod_ip'=>$_SERVER['REMOTE_ADDR']));
                 } catch (Exception $e) {
@@ -189,6 +190,7 @@ if((string)$od['od_tno'] !== '') {
                 }
                 if ($rest_result['res_cd'] !== '0000') alert('KCP 취소 실패: '.$rest_result['res_cd']);
             } else {
+                if (!defined('G5_KCP_LEGACY_MOD_REQUEST')) define('G5_KCP_LEGACY_MOD_REQUEST', true);
                 include G5_SHOP_PATH.'/kcp/pp_ax_hub.php';
             }
 
