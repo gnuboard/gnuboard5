@@ -1273,8 +1273,16 @@ function get_yn_select($name, $selected='1', $event='')
 }
 
 
+// 포인트 차감. 회원 단위 잠금 안에서 잔액을 다시 확인해 모자라면 차감하지 않는다(KVE-2026-3948).
+// 반환: 1 차감, -1 이미 차감한 내역, -2 잔액 부족 또는 잠금 실패, 0 포인트 미사용 등 처리 안 함
+function insert_point_if_enough($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0)
+{
+    return insert_point($mb_id, $point, $content, $rel_table, $rel_id, $rel_action, $expire, true);
+}
+
 // 포인트 부여
-function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0)
+// $require_enough: true면 차감 후 잔액이 음수가 되는 경우 차감하지 않고 -2를 돌려준다.
+function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $rel_action='', $expire=0, $require_enough=false)
 {
     global $config;
     global $g5;
@@ -1291,18 +1299,18 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
     $mb = sql_fetch(" select mb_id from {$g5['member_table']} where mb_id = '$mb_id' ");
     if (!$mb['mb_id']) { return 0; }
 
-    // 회원포인트
-    $mb_point = get_point_sum($mb_id);
+    // 레이스 컨디션 방지: MyISAM은 트랜잭션을 지원하지 않으므로 MySQL named lock(GET_LOCK)으로
+    // 중복 확인·잔액 조회·INSERT·회원 포인트 갱신 구간을 회원 단위로 직렬화한다(KVE-2026-3948).
+    // 글별 잠금이면 서로 다른 글의 동시 차감이 모두 잔액 확인을 통과하고 mb_point 갱신이 덮어써진다.
+    $point_lock_name = 'g5pt_m_' . md5($mb_id);
+    $lock_row = sql_fetch(" select get_lock('$point_lock_name', 5) as got_lock ");
+    if ($require_enough && empty($lock_row['got_lock'])) {
+        return -2;
+    }
 
     // 이미 등록된 내역이라면 건너뜀
-    // 레이스 컨디션 방지: MyISAM은 트랜잭션을 지원하지 않으므로 MySQL named lock(GET_LOCK)으로
-    // 검증/INSERT 구간을 직렬화한다. rel 키가 없는 일반 포인트 지급은 락 대상이 아니다.
-    $point_lock_name = '';
     if ($rel_table || $rel_id || $rel_action)
     {
-        $point_lock_name = 'g5pt_' . md5($mb_id.'|'.$rel_table.'|'.$rel_id.'|'.$rel_action);
-        sql_fetch(" select get_lock('$point_lock_name', 5) as got_lock ");
-
         $sql = " select count(*) as cnt from {$g5['point_table']}
                   where mb_id = '$mb_id'
                     and po_rel_table = '$rel_table'
@@ -1313,6 +1321,13 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
             sql_query(" select release_lock('$point_lock_name') ");
             return -1;
         }
+    }
+
+    // 회원포인트(잠금 안에서 조회)
+    $mb_point = get_point_sum($mb_id);
+    if ($require_enough && $point < 0 && $mb_point + $point < 0) {
+        sql_query(" select release_lock('$point_lock_name') ");
+        return -2;
     }
 
     // 포인트 건별 생성
@@ -1355,9 +1370,7 @@ function insert_point($mb_id, $point, $content='', $rel_table='', $rel_id='', $r
     sql_query($sql);
 
     // named lock 해제
-    if ($point_lock_name) {
-        sql_query(" select release_lock('$point_lock_name') ");
-    }
+    sql_query(" select release_lock('$point_lock_name') ");
 
     return 1;
 }

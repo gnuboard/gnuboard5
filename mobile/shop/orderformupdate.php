@@ -799,11 +799,8 @@ if ($is_member && $od_receipt_point) {
     $point_shortage = false;
 
     if ($lock_acquired) {
-        $current_point = (int) get_point_sum($member['mb_id']);
-
-        if ($current_point >= $od_receipt_point) {
-            insert_point($member['mb_id'], (-1) * $od_receipt_point, "주문번호 $od_id 결제");
-        } else {
+        // 다운로드·글읽기 차감과 같은 회원 단위 잠금 안에서 잔액을 다시 확인한다(KVE-2026-3948).
+        if (insert_point_if_enough($member['mb_id'], (-1) * $od_receipt_point, "주문번호 $od_id 결제") !== 1) {
             $point_shortage = true;
         }
 
