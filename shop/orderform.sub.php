@@ -862,6 +862,13 @@ $(function() {
             return false;
         }
 
+        // 현재 주문금액이 쿠폰 최소 주문금액보다 적으면 적용하지 않는다 (orderformupdate.php 와 같은 기준)
+        var cp_min = parseInt($el.find("input[name='o_cp_min[]']").val() || 0);
+        if(cp_min > 0 && od_price < cp_min) {
+            alert(subj+" 쿠폰은 "+number_format(String(cp_min))+"원 이상 주문할 때 사용할 수 있습니다.\n쿠폰을 다시 선택해 주세요.");
+            return false;
+        }
+
         $("input[name=sc_cp_id]").val("");
         $("#sc_coupon_btn").text("쿠폰적용");
         $("#sc_coupon_cancel").remove();
@@ -1081,6 +1088,9 @@ function calculate_total_price()
     }
     <?php } ?>
     $("input[name=od_temp_point]").val(0);
+    // 주문, 배송비 쿠폰 목록은 열 때의 금액 기준이므로 상품 쿠폰이 바뀌면 닫는다
+    $("#od_coupon_frm").closest(".od_coupon_wrap").remove();
+    $("#od_coupon_frm, #sc_coupon_frm").remove();
     <?php if($temp_point > 0 && $is_member) { ?>
     calculate_temp_point();
     <?php } ?>

@@ -258,7 +258,7 @@ if($is_member) {
 
 if ((int)($row['od_price'] - $tot_cp_price) !== $i_price) {
     if(function_exists('add_order_post_log')) add_order_post_log('쿠폰금액 최종 계산 Error.');
-    die("Error.");
+    alert('쿠폰 적용 금액이 맞지 않아 주문이 접수되지 않았습니다.\n쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.');
 }
 
 // 배송비가 상이함
