@@ -30,6 +30,11 @@ if(function_exists('is_use_easypay') && is_use_easypay('global_nhnkcp') && isset
 
 if(function_exists('add_order_post_log')) add_order_post_log('init', 'init');
 
+// 금액 검사 실패 안내 뒤에는 주문서로 돌아간다. PG 복귀 페이지에서 넘어온 요청이면 리퍼러가 복귀 페이지이기 때문이다.
+$page_return_url = G5_SHOP_URL.'/orderform.php';
+if(get_session('ss_direct'))
+    $page_return_url .= '?sw_direct=1';
+
 if(($od_settle_case != '무통장') && $default['de_pg_service'] == 'lg' && !$_POST['LGD_PAYKEY']){
     if(function_exists('add_order_post_log')) add_order_post_log('결제등록 요청 후 주문해 주십시오.');
     alert('결제등록 요청 후 주문해 주십시오.');
@@ -234,7 +239,7 @@ if($is_member) {
 
 if ((int)($row['od_price'] - $tot_cp_price) !== $i_price) {
     if(function_exists('add_order_post_log')) add_order_post_log('쿠폰금액 최종 계산 Error.');
-    die("Error.");
+    alert('쿠폰 적용 금액이 맞지 않아 주문이 접수되지 않았습니다.\n쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.', $page_return_url);
 }
 
 // 배송비가 상이함
@@ -277,7 +282,7 @@ if($is_member && $send_cost > 0) {
 
 if ((int)($send_cost - $tot_sc_cp_price) !== (int)($i_send_cost - $i_send_coupon)) {
     if(function_exists('add_order_post_log')) add_order_post_log('배송비 최종 계산 Error..');
-    die("Error..");
+    alert('배송비 쿠폰 적용 금액이 맞지 않아 주문이 접수되지 않았습니다.\n배송비 쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.', $page_return_url);
 }
 
 // 추가배송비가 상이함
@@ -294,7 +299,7 @@ else
 
 if($send_cost2 !== $i_send_cost2){
     if(function_exists('add_order_post_log')) add_order_post_log('추가배송비 최종 계산 Error...');
-    die("Error...");
+    alert('추가 배송비가 맞지 않아 주문이 접수되지 않았습니다.\n배송지 주소를 다시 확인한 뒤 주문해 주세요.', $page_return_url);
 }
 
 // 결제포인트가 상이함
@@ -318,7 +323,7 @@ if ($is_member && $config['cf_use_point'])
 
 if (($i_temp_point > (int)$temp_point || $i_temp_point < 0) && $config['cf_use_point']) {
     if(function_exists('add_order_post_log')) add_order_post_log('포인트 최종 계산 Error....');
-    die("Error....");
+    alert('사용 포인트가 맞지 않아 주문이 접수되지 않았습니다.\n사용 포인트를 다시 입력한 뒤 주문해 주세요.', $page_return_url);
 }
 
 if ($od_temp_point)
