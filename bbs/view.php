@@ -100,13 +100,17 @@ if ($is_member) {
     // 스크랩 링크
     $scrap_href = G5_BBS_URL.'/scrap_popin.php?bo_table='.$bo_table.'&amp;wr_id='.$wr_id;
 
+    // 추천·비추천 링크에 이 회원·게시물 전용 토큰을 붙인다. 다른 사이트의 링크·이미지로 추천을 보내지 못하게 하고,
+    // 스킨은 링크를 그대로 쓰므로 사용자 스킨도 고치지 않아도 된다.
+    $good_token = ($board['bo_use_good'] || $board['bo_use_nogood']) ? g5_get_form_token('good_'.$bo_table.'_'.(int)$wr_id, $member['mb_id']) : '';
+
     // 추천 링크
     if ($board['bo_use_good'])
-        $good_href = G5_BBS_URL.'/good.php?bo_table='.$bo_table.'&amp;wr_id='.$wr_id.'&amp;good=good';
+        $good_href = G5_BBS_URL.'/good.php?bo_table='.$bo_table.'&amp;wr_id='.$wr_id.'&amp;good=good&amp;token='.$good_token;
 
     // 비추천 링크
     if ($board['bo_use_nogood'])
-        $nogood_href = G5_BBS_URL.'/good.php?bo_table='.$bo_table.'&amp;wr_id='.$wr_id.'&amp;good=nogood';
+        $nogood_href = G5_BBS_URL.'/good.php?bo_table='.$bo_table.'&amp;wr_id='.$wr_id.'&amp;good=nogood&amp;token='.$good_token;
 }
 
 $view = get_view($write, $board, $board_skin_path);

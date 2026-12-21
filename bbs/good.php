@@ -3,6 +3,14 @@ include_once('./_common.php');
 
 $good = isset($_REQUEST['good']) ? preg_replace('/[^a-z0-9]/i', '', $_REQUEST['good']) : '';
 
+// 게시물 보기(bbs/view.php)가 추천·비추천 링크에 붙인 이 회원·게시물 전용 토큰을 확인한다.
+// 다른 사이트의 링크·이미지·폼으로 보낸 요청은 토큰이 없어 추천되지 않는다.
+// 스킨의 자바스크립트는 링크 주소로 POST하므로 토큰은 주소(GET)로도 받는다. 같은 화면에서 다시 누를 수 있도록 소모하지 않는다.
+$good_token = isset($_POST['token']) ? $_POST['token'] : (isset($_GET['token']) ? $_GET['token'] : '');
+$good_token_ok = $is_member && $bo_table && $wr_id
+    && g5_peek_form_token('good_'.$bo_table.'_'.(int)$wr_id, $member['mb_id'], $good_token, 7200);
+$good_token_error = '올바른 방법으로 이용해 주십시오. 게시물 화면을 새로고침한 뒤 다시 시도해 주십시오.';
+
 run_event('bbs_good_before', $bo_table, $wr_id, $good);
 
 @include_once($board_skin_path.'/good.head.skin.php');
@@ -27,6 +35,10 @@ if(isset($_POST['js']) && $_POST['js'] === "on") {
     if (!($bo_table && $wr_id)) {
         $error = '값이 제대로 넘어오지 않았습니다.';
         print_result($error, $count);
+    }
+
+    if (!$good_token_ok) {
+        print_result($good_token_error, $count);
     }
 
     $ss_name = 'ss_view_'.$bo_table.'_'.$wr_id;
@@ -109,6 +121,9 @@ if(isset($_POST['js']) && $_POST['js'] === "on") {
 
     if (!($bo_table && $wr_id))
         alert('값이 제대로 넘어오지 않았습니다.');
+
+    if (!$good_token_ok)
+        alert($good_token_error);
 
     $ss_name = 'ss_view_'.$bo_table.'_'.$wr_id;
     if (!get_session($ss_name))
