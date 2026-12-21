@@ -848,9 +848,18 @@ $(function() {
             return false;
         }
 
+        // 현재 주문금액이 쿠폰 최소 주문금액보다 적으면 적용하지 않는다 (orderformupdate.php 와 같은 기준)
+        var cp_min = parseInt($el.find("input[name='o_cp_min[]']").val() || 0);
+        if(cp_min > 0 && od_price < cp_min) {
+            alert(subj+" 쿠폰은 "+number_format(String(cp_min))+"원 이상 주문할 때 사용할 수 있습니다.\n쿠폰을 다시 선택해 주세요.");
+            return false;
+        }
+
+        // 배송비 쿠폰 목록은 열 때의 주문금액 기준이므로 주문 쿠폰이 바뀌면 닫는다
         $("input[name=sc_cp_id]").val("");
         $("#sc_coupon_btn").text("쿠폰적용");
         $("#sc_coupon_cancel").remove();
+        $("#sc_coupon_frm").remove();
 
         $("input[name=od_price]").val(od_price - price);
         $("input[name=od_cp_id]").val(cp_id);
@@ -894,6 +903,7 @@ $(function() {
         $(this).remove();
         $("#sc_coupon_btn").text("쿠폰적용");
         $("#sc_coupon_cancel").remove();
+        $("#sc_coupon_frm").remove();
     });
 
     $("#sc_coupon_btn").click(function() {
@@ -916,6 +926,14 @@ $(function() {
         var price = parseInt($el.find("input[name='s_cp_prc[]']").val());
         var subj = $el.find("input[name='s_cp_subj[]']").val();
         var send_cost = parseInt($("input[name=od_send_cost]").val());
+        var od_price = parseInt($("input[name=od_price]").val());
+
+        // 현재 주문금액(주문 쿠폰 적용 후)이 쿠폰 최소 주문금액보다 적으면 적용하지 않는다 (orderformupdate.php 와 같은 기준)
+        var cp_min = parseInt($el.find("input[name='s_cp_min[]']").val() || 0);
+        if(cp_min > 0 && od_price < cp_min) {
+            alert(subj+" 쿠폰은 "+number_format(String(cp_min))+"원 이상 주문할 때 사용할 수 있습니다.\n쿠폰을 다시 선택해 주세요.");
+            return false;
+        }
 
         if(parseInt(price) == 0) {
             if(!confirm(subj+"쿠폰의 할인 금액은 "+price+"원입니다.\n쿠폰을 적용하시겠습니까?")) {
@@ -1071,6 +1089,9 @@ function calculate_total_price()
     }
     <?php } ?>
     $("input[name=od_temp_point]").val(0);
+    // 주문, 배송비 쿠폰 목록은 열 때의 금액 기준이므로 상품 쿠폰이 바뀌면 닫는다
+    $("#od_coupon_frm").closest(".od_coupon_wrap").remove();
+    $("#od_coupon_frm, #sc_coupon_frm").remove();
     <?php if($temp_point > 0 && $is_member) { ?>
     calculate_temp_point();
     <?php } ?>

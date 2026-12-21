@@ -245,8 +245,10 @@ if($is_member) {
             if($cp['cp_maximum'] && $dc > $cp['cp_maximum'])
                 $dc = $cp['cp_maximum'];
 
-            if($tot_od_price < $dc)
-                die('Order coupon error.');
+            if($tot_od_price < $dc) {
+                if(function_exists('add_order_post_log')) add_order_post_log('Order coupon error.');
+                alert('주문 쿠폰 할인 금액이 주문 금액보다 커서 주문이 접수되지 않았습니다.\n쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.', $page_return_url);
+            }
 
             $tot_od_cp_price = $dc;
             $tot_od_price -= $tot_od_cp_price;
@@ -258,7 +260,7 @@ if($is_member) {
 
 if ((int)($row['od_price'] - $tot_cp_price) !== $i_price) {
     if(function_exists('add_order_post_log')) add_order_post_log('쿠폰금액 최종 계산 Error.');
-    die("Error.");
+    alert('쿠폰 적용 금액이 맞지 않아 주문이 접수되지 않았습니다.\n쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.', $page_return_url);
 }
 
 // 배송비가 상이함
@@ -301,7 +303,7 @@ if($is_member && $send_cost > 0) {
 
 if ((int)($send_cost - $tot_sc_cp_price) !== (int)($i_send_cost - $i_send_coupon)) {
     if(function_exists('add_order_post_log')) add_order_post_log('배송비 최종 계산 Error..');
-    die("Error..");
+    alert('배송비 쿠폰 적용 금액이 맞지 않아 주문이 접수되지 않았습니다.\n배송비 쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.', $page_return_url);
 }
 
 // 추가배송비가 상이함
@@ -318,7 +320,7 @@ else
 
 if($send_cost2 !== $i_send_cost2) {
     if(function_exists('add_order_post_log')) add_order_post_log('추가배송비 최종 계산 Error...');
-    die("Error...");
+    alert('추가 배송비가 맞지 않아 주문이 접수되지 않았습니다.\n배송지 주소를 다시 확인한 뒤 주문해 주세요.', $page_return_url);
 }
 
 // 결제포인트가 상이함
@@ -342,7 +344,7 @@ if ($is_member && $config['cf_use_point'])
 
 if (($i_temp_point > (int)$temp_point || $i_temp_point < 0) && $config['cf_use_point']) {
     if(function_exists('add_order_post_log')) add_order_post_log('포인트 최종 계산 Error....');
-    die("Error....");
+    alert('사용 포인트가 맞지 않아 주문이 접수되지 않았습니다.\n사용 포인트를 다시 입력한 뒤 주문해 주세요.', $page_return_url);
 }
 
 if ($od_temp_point)
