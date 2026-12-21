@@ -236,10 +236,20 @@ ini_set("session.gc_maxlifetime", 10800); // session data의 garbage collection 
 ini_set("session.gc_probability", 1); // session.gc_probability는 session.gc_divisor와 연계하여 gc(쓰레기 수거) 루틴의 시작 확률을 관리합니다. 기본값은 1입니다. 자세한 내용은 session.gc_divisor를 참고하십시오.
 ini_set("session.gc_divisor", 100); // session.gc_divisor는 session.gc_probability와 결합하여 각 세션 초기화 시에 gc(쓰레기 수거) 프로세스를 시작할 확률을 정의합니다. 확률은 gc_probability/gc_divisor를 사용하여 계산합니다. 즉, 1/100은 각 요청시에 GC 프로세스를 시작할 확률이 1%입니다. session.gc_divisor의 기본값은 100입니다.
 
-if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off') {
-    session_set_cookie_params(0, '/', null, true, true);
+// 세션 쿠키의 SameSite 값. 기본 Lax는 다른 사이트에서 보낸 폼(POST)·이미지·iframe 요청에 로그인 세션을 싣지 않는다.
+// 결제·본인인증 업체가 POST로 돌아오는 페이지는 아래 XenoPostToForm이 같은 사이트 요청으로 한 번 더 보내 세션을 이어 준다.
+// 이전 동작(HTTPS에서 SameSite=None)이 필요하면 data/dbconfig.php 또는 config.php에 define('G5_SESSION_COOKIE_SAMESITE', 'None');
+if (!defined('G5_SESSION_COOKIE_SAMESITE')) define('G5_SESSION_COOKIE_SAMESITE', 'Lax');
+$g5_session_cookie_samesite = (is_string(G5_SESSION_COOKIE_SAMESITE) && strcasecmp(G5_SESSION_COOKIE_SAMESITE, 'None') === 0) ? 'None' : 'Lax';
+$g5_session_cookie_secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] != 'off';
+
+if ($g5_session_cookie_samesite === 'Lax' && PHP_VERSION_ID < 70300) {
+    // PHP 7.3 미만은 SameSite 설정이 없어 쿠키 경로 뒤에 붙인다. 세션 ID를 새로 만들 때도 같은 값이 쓰인다.
+    session_set_cookie_params(0, '/; SameSite=Lax', null, $g5_session_cookie_secure, true);
 } else {
-    session_set_cookie_params(0, '/', null, false, true);
+    session_set_cookie_params(0, '/', null, $g5_session_cookie_secure, true);
+    if ($g5_session_cookie_samesite === 'Lax')
+        ini_set('session.cookie_samesite', 'Lax');
 }
 
 ini_set("session.cookie_domain", G5_COOKIE_DOMAIN);
@@ -284,7 +294,8 @@ if( ! class_exists('XenoPostToForm') ){
         public static function check() {
             $cookie_session_name = self::g5_session_name(); 
 
-            return !isset($_COOKIE[$cookie_session_name]) && count($_POST) && ((isset($_SERVER['HTTP_REFERER']) && !preg_match('~^https://'.preg_quote($_SERVER['HTTP_HOST'], '~').'/~', $_SERVER['HTTP_REFERER']) || ! isset($_SERVER['HTTP_REFERER']) ));
+            // 같은 사이트에서 온 요청(다시 보낸 요청 포함)은 http·https 모두 다시 보내지 않는다.
+            return !isset($_COOKIE[$cookie_session_name]) && count($_POST) && ((isset($_SERVER['HTTP_REFERER']) && !preg_match('~^https?://'.preg_quote($_SERVER['HTTP_HOST'], '~').'/~i', $_SERVER['HTTP_REFERER']) || ! isset($_SERVER['HTTP_REFERER']) ));
         }
 
         public static function submit($posts) {
@@ -338,6 +349,17 @@ if( !function_exists('shop_check_is_pay_page') ){
             $mobile_dir.'/'.$shop_dir.'/kcp/order_approval_form.php',
             $plugin_dir."/inicert/ini_result.php", // 이니시스 간편인증 모듈 2021-09-10 http <-> https 간 세션 공유 문제로 인해 추가
             $plugin_dir."/inicert/ini_find_result.php", // 이니시스 간편인증 모듈 2021-09-10 http <-> https 간 세션 공유 문제로 인해 추가
+            // 세션 쿠키 SameSite=Lax에서 다른 사이트의 POST로 돌아오며 세션을 읽는 페이지
+            $shop_dir.'/inicis/pro/return.php',
+            $mobile_dir.'/'.$shop_dir.'/nicepay/return_url_result.php',
+            $plugin_dir.'/kcpcert/kcpcert_result.php',
+            $plugin_dir.'/kcpcert/find_kcpcert_result.php',
+            $plugin_dir.'/kcpcert_v2/kcpcert_result.php',
+            $plugin_dir.'/kcpcert_v2/find_kcpcert_result.php',
+            $plugin_dir.'/okname/hpcert2.php',
+            $plugin_dir.'/okname/find_hpcert2.php',
+            $plugin_dir.'/okname/ipin2.php',
+            $plugin_dir.'/okname/find_ipin2.php',
         );
 
         $server_script_name = str_replace('\\', '/', $_SERVER['SCRIPT_NAME']);
@@ -356,11 +378,10 @@ if( !function_exists('shop_check_is_pay_page') ){
 // PG 결제시에 세션이 없으면 내 호출페이지를 다시 호출하여 쿠키 PHPSESSID를 살려내어 세션값을 정상적으로 불러오게 합니다.
 // 위와 같이 코드를 전부 한페이지에 넣은 이유는 이전 버전 사용자들이 패치시 어려울수 있으므로 한페이지에 코드를 다 넣었습니다.
 if(XenoPostToForm::check()) {
-    // 토큰 복귀는 실제 엔드포인트에서 DB 해시를 검증한다. 여기서는 쿠키 재전송만 생략한다.
-    $g5_order_token_return = isset($_REQUEST['g5_order_state']) && is_string($_REQUEST['g5_order_state']) &&
-        preg_match('/\A[0-9]{1,20}\.[a-f0-9]{64}\z/D', $_REQUEST['g5_order_state']) &&
-        preg_match('~/mobile/shop/kcp/order_approval_form\.php$~', str_replace('\\', '/', $_SERVER['SCRIPT_NAME']));
-    if ( shop_check_is_pay_page() && !$g5_order_token_return ){	// PG 결제 리턴페이지에서만 사용
+    // 주문별 복귀 토큰(g5_order_state)으로 돌아오는 모바일 KCP도 다시 보낸다. 토큰은 실제 엔드포인트에서 DB 해시로 검증하며,
+    // 세션 쿠키 SameSite=Lax에서 다시 보내지 않으면 새 세션 쿠키가 기존 로그인·장바구니 세션을 덮어쓴다.
+    // 앱 전환처럼 브라우저에 쿠키가 아예 없으면 다시 보낸 요청도 쿠키 없이 그대로 처리된다.
+    if ( shop_check_is_pay_page() ){	// PG 결제 리턴페이지에서만 사용
         XenoPostToForm::submit($_POST); // session_start(); 하기 전에
     }
 }
@@ -372,8 +393,9 @@ if(XenoPostToForm::check()) {
 // 기본적으로 사용하는 필드만 얻은 후 상황에 따라 필드를 추가로 얻음
 $config = get_config(true);
 
-// 본인인증 또는 쇼핑몰 사용시에만 secure; SameSite=None 로 설정합니다.
-if( $config['cf_cert_use'] || (defined('G5_YOUNGCART_VER') && G5_YOUNGCART_VER) ) {
+// 세션을 시작한다. SameSite=Lax는 위의 쿠키 설정으로 붙으므로 G5_SESSION_COOKIE_SAMESITE가 None일 때만 이전처럼
+// HTTPS 세션 쿠키 헤더를 secure; SameSite=None으로 고쳐 쓴다(본인인증 또는 쇼핑몰 사용 시, Chrome 80 대응).
+if( $g5_session_cookie_samesite === 'None' && ($config['cf_cert_use'] || (defined('G5_YOUNGCART_VER') && G5_YOUNGCART_VER)) ) {
     // Chrome 80 버전부터 아래 이슈 대응
     // https://developers-kr.googleblog.com/2020/01/developers-get-ready-for-new.html?fbclid=IwAR0wnJFGd6Fg9_WIbQPK3_FxSSpFLqDCr9bjicXdzy--CCLJhJgC9pJe5ss
     if(!function_exists('session_start_samesite')) {
@@ -410,7 +432,15 @@ if( $config['cf_cert_use'] || (defined('G5_YOUNGCART_VER') && G5_YOUNGCART_VER) 
 
     session_start_samesite();
 } else {
-    @session_start();
+    // 로그인·비밀번호 변경 후 세션 ID를 새로 만든 뒤 부르는 코드와 사용자 코드가 그대로 동작하도록 같은 이름을 둔다.
+    if(!function_exists('session_start_samesite')) {
+        function session_start_samesite($options = array())
+        {
+            return @session_start($options);
+        }
+    }
+
+    session_start_samesite();
 }
 //==============================================================================
 
