@@ -47,8 +47,8 @@ if(isset($_POST['js']) && $_POST['js'] === "on") {
         print_result($error, $count);
     }
 
-    $row = sql_fetch(" select count(*) as cnt from {$g5['write_prefix']}{$bo_table} ", FALSE);
-    if (!$row['cnt']) {
+    // 게시판과 글은 common.php가 읽어 둔 값으로 확인한다(게시판 전체 글 수를 세지 않는다).
+    if (empty($board['bo_table']) || empty($write['wr_id'])) {
         $error = '존재하는 게시판이 아닙니다.';
         print_result($error, $count);
     }
@@ -129,8 +129,8 @@ if(isset($_POST['js']) && $_POST['js'] === "on") {
     if (!get_session($ss_name))
         alert('해당 게시물에서만 추천 또는 비추천 하실 수 있습니다.');
 
-    $row = sql_fetch(" select count(*) as cnt from {$g5['write_prefix']}{$bo_table} ", FALSE);
-    if (!$row['cnt'])
+    // 게시판과 글은 common.php가 읽어 둔 값으로 확인한다(게시판 전체 글 수를 세지 않는다).
+    if (empty($board['bo_table']) || empty($write['wr_id']))
         alert('존재하는 게시판이 아닙니다.');
 
     if ($good == 'good' || $good == 'nogood')

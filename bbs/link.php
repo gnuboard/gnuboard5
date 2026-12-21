@@ -8,15 +8,11 @@ if (isset($write['wr_subject']) && $write['wr_subject']) {
     $html_title .= ' &gt; '.conv_subject($write['wr_subject'], 255);
 }
 
-$no = isset($_REQUEST['no']) ? preg_replace('/[^0-9]/i', '', $_REQUEST['no']) : '';
+// 링크 번호는 1부터 G5_LINK_COUNT까지의 정수만 받는다. 배열·문자열·범위 밖 값은 링크 이름(wr_link{번호})을 만들기 전에 거부한다.
+$no = (isset($_REQUEST['no']) && is_string($_REQUEST['no']) && preg_match('/^[1-9][0-9]*\z/', $_REQUEST['no'])) ? (int) $_REQUEST['no'] : 0;
 
-if (!($bo_table && $wr_id && $no))
+if (!($bo_table && $wr_id && $no >= 1 && $no <= G5_LINK_COUNT))
     alert_close('값이 제대로 넘어오지 않았습니다.');
-
-// SQL Injection 예방
-$row = sql_fetch(" select count(*) as cnt from {$g5['write_prefix']}{$bo_table} ", FALSE);
-if (!(isset($row['cnt']) && $row['cnt']))
-    alert_close('존재하는 게시판이 아닙니다.');
 
 if (!(isset($write['wr_link'.$no]) && $write['wr_link'.$no]))
     alert_close('링크가 없습니다.');
