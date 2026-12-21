@@ -19,7 +19,7 @@
 | `password_lost_rate_policy` 훅 | 5.6.42 | IP 10회/6초 등 | 관리자 설정으로 부족한 경우 |
 | `G5_KCP_REST_*` | 5.6.44 / 5.6.59 | 없음 | KCP REST API를 사용하는 쇼핑몰 |
 | `G5_CERT_FIND_TTL` | 5.6.51 | 600초 | 본인인증 비밀번호 찾기 사용 사이트 |
-| `G5_SESSION_COOKIE_SAMESITE` | 5.6.64 배포 예정 | `Lax` | 결제·본인인증 후 로그인이 풀리거나 주문이 거부되는 사이트 |
+| `G5_SESSION_COOKIE_SAMESITE` | 5.6.64 | `Lax` | 결제·본인인증 후 로그인이 풀리거나 주문이 거부되는 사이트 |
 | `G5_EDITOR_UPLOAD_*` | 5.6.55 | 비회원 차단 등 | 비회원 글쓰기에서 에디터 이미지를 쓰는 사이트 |
 | `G5_SPREADSHEET_UPLOAD_*` | 5.6.55 | 10MiB·1만 행 등 | 대량 엑셀 업로드를 하는 쇼핑몰 |
 | `G5_TLS_CA_FILE` | 5.6.55 | 없음 | 외부 HTTPS 통신이 실패하는 서버 |
@@ -80,7 +80,7 @@ define('G5_CERT_FIND_TTL', 900); // 15분
 
 > 참고: 기존 상수 `G5_DISABLE_ORIGIN_CHECK`로 출처 검사를 끈 환경에서는 비밀번호 재설정에 1회용 토큰 검사만 적용됩니다. 프록시 때문에 헤더가 사라지는 특수한 경우가 아니라면 이 상수는 켜지 않는 것이 안전합니다.
 
-### `G5_SESSION_COOKIE_SAMESITE`: 로그인 세션 쿠키의 SameSite (5.6.64 배포 예정)
+### `G5_SESSION_COOKIE_SAMESITE`: 로그인 세션 쿠키의 SameSite (5.6.64)
 
 | 항목 | 내용 |
 |---|---|
