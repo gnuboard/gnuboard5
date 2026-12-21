@@ -226,8 +226,10 @@ if($is_member) {
             if($cp['cp_maximum'] && $dc > $cp['cp_maximum'])
                 $dc = $cp['cp_maximum'];
 
-            if($tot_od_price < $dc)
-                die('Order coupon error.');
+            if($tot_od_price < $dc) {
+                if(function_exists('add_order_post_log')) add_order_post_log('Order coupon error.');
+                alert('주문 쿠폰 할인 금액이 주문 금액보다 커서 주문이 접수되지 않았습니다.\n쿠폰을 취소하고 다시 선택한 뒤 주문해 주세요.', $page_return_url);
+            }
 
             $tot_od_cp_price = $dc;
             $tot_od_price -= $tot_od_cp_price;
