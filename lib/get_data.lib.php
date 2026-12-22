@@ -36,8 +36,12 @@ function get_content_db($co_id, $is_cache=false){
         if( $co === false ){
             $sql = " select * from {$g5['content_table']} where co_id = '$co_id' ";
             $co = sql_fetch($sql);
-            
-            g5_set_cache($cache_file_name, $co, 10800);
+
+            // 없는 ID나 대소문자만 다른 표기는 파일 캐시를 만들지 않는다.
+            // 요청마다 캐시 파일이 쌓이고, 내용 수정 시 지우는 접두어와 달라 이전 내용이 남는다.
+            if( isset($co['co_id']) && (string) $co['co_id'] === $co_id ){
+                g5_set_cache($cache_file_name, $co, 10800);
+            }
         }
 
         $g5_object->set($type, $co_id, $co, $type);
