@@ -5,6 +5,16 @@ include_once('./_common.php');
 if ($is_admin != 'super')
     alert('최고관리자만 접근 가능합니다.', G5_URL);
 
+// GET으로 열면 확인 화면만 보여 주고, 실제 삭제는 관리자 토큰을 담은 POST에서만 한다(CSRF 차단).
+if (!admin_is_post_request()) {
+    $g5['title'] = '썸네일 일괄삭제';
+    include_once('./admin.head.php');
+    echo admin_post_confirm_form('썸네일 파일을 삭제하시겠습니까?', '삭제');
+    include_once('./admin.tail.php');
+    exit;
+}
+check_admin_token();
+
 $g5['title'] = '썸네일 일괄삭제';
 include_once('./admin.head.php');
 ?>

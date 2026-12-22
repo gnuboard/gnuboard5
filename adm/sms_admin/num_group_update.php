@@ -8,6 +8,9 @@ auth_check_menu($auth, $sub_menu, "w");
 
 if (function_exists('check_request_origin')) check_request_origin(G5_ADMIN_URL);
 
+// 출처 검사는 GET을 통과시키므로, 상태를 바꾸는 이 처리기는 POST만 받는다.
+admin_require_post_request();
+
 // 그룹삭제(de)·그룹 비우기(em)는 삭제 권한이 필요하다.
 if ($w == 'de' || $w == 'em') {
     auth_check_menu($auth, $sub_menu, "d");

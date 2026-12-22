@@ -34,7 +34,7 @@ function move(bg_no, bg_name, sel) {
         msg += sel.options[sel.selectedIndex].text + "' 그룹으로 이동하시겠습니까?";
 
         if (confirm(msg))
-            location.href = 'num_group_move.php?bg_no=' + bg_no + '&move_no=' + sel.value;
+            admin_post_href('num_group_move.php?bg_no=' + bg_no + '&move_no=' + sel.value);
         else
             sel.selectedIndex = 0;
     }
@@ -77,7 +77,7 @@ function num_group_submit(f)
     <span class="btn_ov01"><span class="ov_txt">건수</span><span class="ov_num"> <?php echo $total_count; ?>건 </span></span>
 </div>
 
-<form name="group<?php echo isset($res['bg_no']) ? $res['bg_no'] : ''; ?>" method="get" action="./num_group_update.php" class="local_sch02 local_sch">
+<form name="group<?php echo isset($res['bg_no']) ? $res['bg_no'] : ''; ?>" method="post" action="./num_group_update.php" class="local_sch02 local_sch">
 <input type="hidden" name="bg_no" value="<?php echo isset($res['bg_no']) ? $res['bg_no'] : ''; ?>">
 
 <div>

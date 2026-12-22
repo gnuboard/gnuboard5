@@ -10,6 +10,10 @@ $ev = sql_fetch($sql);
 $g5['title'] = $ev['ev_subject'].' 이벤트상품';
 include_once(G5_PATH.'/head.sub.php');
 ?>
+<script>
+    var g5_admin_csrf_token_key = "<?php echo (function_exists('admin_csrf_token_key')) ? admin_csrf_token_key() : ''; ?>";
+</script>
+<script src="<?php echo get_versioned_asset_url(G5_ADMIN_URL.'/admin.js'); ?>"></script>
 
 <div class="new_win">
     <h1><?php echo $g5['title']; ?></h1>
@@ -43,7 +47,7 @@ include_once(G5_PATH.'/head.sub.php');
                 </a>
             </td>
             <td class="td_boolean"><?php echo ($row['it_use']?"사용":"미사용"); ?></td>
-            <td class="td_mngsmall"><a href="javascript:del('./itemeventwindel.php?ev_id=<?php echo $ev_id; ?>&amp;it_id=<?php echo $row['it_id']; ?>');">삭제</a></td>
+            <td class="td_mngsmall"><a href="./itemeventwindel.php?ev_id=<?php echo $ev_id; ?>&amp;it_id=<?php echo $row['it_id']; ?>" onclick="if (confirm('한번 삭제한 자료는 복구할 방법이 없습니다.\n\n정말 삭제하시겠습니까?')) admin_post_href(this.href); return false;">삭제</a></td>
         <tr>
         <?php
         }
