@@ -1724,6 +1724,14 @@ $(function(){
 <script>
 var f = document.fitemform;
 
+<?php if ($is_admin != 'super') { ?>
+// 전체적용은 최고관리자만 사용할 수 있으므로 위임 관리자 화면에서는 숨긴다(서버에서도 거부).
+$("input[name^='chk_all_']").each(function() {
+    $("label[for='" + this.id + "']").remove();
+    $(this).remove();
+});
+<?php } ?>
+
 <?php if ($w == 'u') { ?>
 $(".banner_or_img").addClass("sit_wimg");
 $(function() {
