@@ -33,6 +33,22 @@ if ($is_admin != 'super') {     // 최고관리자가 아니면 체크
     if( ! (isset($checks['ca_mb_id']) && $checks['ca_mb_id']) || $checks['ca_mb_id'] !== $member['mb_id'] ){
         alert("해당 분류의 관리회원이 아닙니다.");
     }
+
+    // 요청한 기본·2차·3차 분류도 모두 자기 분류여야 한다(다른 관리자 분류로 이동·분류적용 차단).
+    if ($w === '' || $w === 'u') {
+        if (!shop_admin_category_owner_check($ca_id)
+            || ($ca_id2 !== '' && !shop_admin_category_owner_check($ca_id2))
+            || ($ca_id3 !== '' && !shop_admin_category_owner_check($ca_id3))) {
+            alert("해당 분류의 관리회원이 아닙니다.");
+        }
+    }
+
+    // 모든 상품 동일 옵션 적용(전체적용)은 다른 관리자 분류의 상품까지 바꾸므로 최고관리자만 허용한다.
+    foreach ($_POST as $post_key => $post_value) {
+        if (is_string($post_key) && strpos($post_key, 'chk_all_') === 0 && !empty($post_value)) {
+            alert("전체적용은 최고관리자만 사용할 수 있습니다.");
+        }
+    }
 }
 
 $it_img1 = $it_img2 = $it_img3 = $it_img4 = $it_img5 = $it_img6 = $it_img7 = $it_img8 = $it_img9 = $it_img10 = '';
@@ -616,11 +632,16 @@ if(is_checked('chk_ca_9'))                      $ca_fields .= " , it_9_subj = '$
 if(is_checked('chk_ca_10'))                     $ca_fields .= " , it_10_subj = '$it_10_subj', it_10 = '$it_10' ";
 
 if($ca_fields) {
-    sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$ca_fields} where ca_id = '$ca_id' ");
+    // 최고관리자가 아니면 기본분류가 자기 분류인 상품만 바꾼다(2·3차 분류로 연결된 다른 관리자 상품 보호).
+    $ca_owner_where = '';
+    if ($is_admin != 'super')
+        $ca_owner_where = " and ca_id in ( select ca_id from {$g5['g5_shop_category_table']} where ca_mb_id = '".sql_real_escape_string($member['mb_id'])."' ) ";
+
+    sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$ca_fields} where ca_id = '$ca_id' {$ca_owner_where} ");
     if($ca_id2)
-        sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$ca_fields} where ca_id2 = '$ca_id2' ");
+        sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$ca_fields} where ca_id2 = '$ca_id2' {$ca_owner_where} ");
     if($ca_id3)
-        sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$ca_fields} where ca_id3 = '$ca_id3' ");
+        sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$ca_fields} where ca_id3 = '$ca_id3' {$ca_owner_where} ");
 }
 
 // 모든 상품 동일 옵션 적용
@@ -667,7 +688,7 @@ if(is_checked('chk_all_8'))                      $all_fields .= " , it_8_subj = 
 if(is_checked('chk_all_9'))                      $all_fields .= " , it_9_subj = '$it_9_subj', it_9 = '$it_9' ";
 if(is_checked('chk_all_10'))                     $all_fields .= " , it_10_subj = '$it_10_subj', it_10 = '$it_10' ";
 
-if($all_fields) {
+if($all_fields && $is_admin == 'super') {
     sql_query(" update {$g5['g5_shop_item_table']} set it_name = it_name {$all_fields} ");
 }
 

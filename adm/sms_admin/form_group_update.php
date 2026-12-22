@@ -6,6 +6,9 @@ auth_check_menu($auth, $sub_menu, "w");
 
 if (function_exists('check_request_origin')) check_request_origin(G5_ADMIN_URL);
 
+// 출처 검사는 GET을 통과시키므로, 상태를 바꾸는 이 처리기는 POST만 받는다.
+admin_require_post_request();
+
 $post_cnk = (isset($_POST['chk']) && is_array($_POST['chk'])) ? $_POST['chk'] : array();
 
 // 그룹삭제(de)·그룹 이모티콘 비우기(em, no)는 삭제 권한이 필요하다.

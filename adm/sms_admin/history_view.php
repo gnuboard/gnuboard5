@@ -68,7 +68,7 @@ function re_send()
     //act = window.open('sms_ing.php', 'act', 'width=300, height=200');
     //act.focus();
 
-    location.href = './history_send.php?w=f&page=<?php echo $page?>&st=<?php echo  $st?>&sv=<?php echo $sv?>&wr_no=<?php echo $wr_no?>&wr_renum=<?php echo $wr_renum?>';
+    admin_post_href('./history_send.php?w=f&page=<?php echo $page?>&st=<?php echo  $st?>&sv=<?php echo $sv?>&wr_no=<?php echo $wr_no?>&wr_renum=<?php echo $wr_renum?>');
     <?php } ?>
 }
 function all_send()

@@ -185,6 +185,20 @@ function delete_confirm2(msg)
         return false;
 }
 
+// 상태를 바꾸는 링크를 관리자 토큰과 함께 POST로 보낸다(js/common.js의 g5_post_href 사용).
+function admin_post_href(href)
+{
+    var token = get_ajax_token();
+
+    if(!token) {
+        alert("토큰 정보가 올바르지 않습니다.");
+        return false;
+    }
+
+    href = String(href).replace(/&token=[^&]*/g, "");
+    return g5_post_href(href + (href.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(token));
+}
+
 function get_ajax_token()
 {
     var token = "",

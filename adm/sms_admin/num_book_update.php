@@ -6,6 +6,9 @@ auth_check_menu($auth, $sub_menu, "w");
 
 if (function_exists('check_request_origin')) check_request_origin(G5_ADMIN_URL);
 
+// 출처 검사는 GET을 통과시키므로, 상태를 바꾸는 이 처리기는 POST만 받는다.
+admin_require_post_request();
+
 $g5['title'] = "휴대폰번호 업데이트";
 
 $g5['sms5_demo'] = 0;

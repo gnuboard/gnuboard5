@@ -607,6 +607,39 @@ function check_admin_token()
     return true;
 }
 
+// 요청 방식이 POST인지 확인한다.
+function admin_is_post_request()
+{
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : '';
+
+    return $method === 'POST';
+}
+
+// 상태를 바꾸는 관리자 처리기는 POST로만 받는다.
+// 외부 페이지의 링크·이미지·리디렉트(GET)로 관리자 권한 작업이 실행되는 CSRF를 막는다.
+function admin_require_post_request()
+{
+    if (!admin_is_post_request()) {
+        // 외부 사이트에서 온 요청이면 Referer로 돌아가지 않도록 관리자 첫 화면으로 보낸다.
+        alert('올바른 방법으로 이용해 주십시오.', G5_ADMIN_URL);
+    }
+
+    return true;
+}
+
+// GET으로 열린 일괄삭제 등의 화면에서 실행 여부를 묻는 POST 폼을 만든다.
+// 토큰은 admin.js가 제출 버튼을 누를 때 채운다. action을 비워 현재 주소(쿼리 포함)로 보낸다.
+function admin_post_confirm_form($message, $button = '실행')
+{
+    $html  = '<form method="post" action="" class="admin_post_confirm">'.PHP_EOL;
+    $html .= '<input type="hidden" name="token" value="">'.PHP_EOL;
+    $html .= '<div class="local_desc01 local_desc"><p>'.get_text($message).'</p></div>'.PHP_EOL;
+    $html .= '<div class="btn_confirm01 btn_confirm"><input type="submit" value="'.get_text($button).'" class="btn_submit btn"></div>'.PHP_EOL;
+    $html .= '</form>'.PHP_EOL;
+
+    return $html;
+}
+
 function admin_csrf_token_key($is_must=0){
     global $member;
 

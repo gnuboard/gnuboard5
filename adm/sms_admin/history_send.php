@@ -4,6 +4,10 @@ include_once("./_common.php");
 
 auth_check_menu($auth, $sub_menu, "w");
 
+// 외부 링크(GET)로 실행되지 않도록 관리자 토큰을 담은 POST만 받는다.
+admin_require_post_request();
+check_admin_token();
+
 $wr_no = isset($_REQUEST['wr_no']) ? (int) $_REQUEST['wr_no'] : 0;
 
 $g5['title'] = "문자전송중";

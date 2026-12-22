@@ -52,6 +52,13 @@ if ($post_act_button == "선택수정") {
             if( ! $checks['ca_mb_id'] || $checks['ca_mb_id'] !== $member['mb_id'] ){
                 continue;
             }
+
+            // 요청한 기본·2차·3차 분류도 모두 자기 분류여야 한다(다른 관리자 분류로 이동 차단).
+            if (!shop_admin_category_owner_check($p_ca_id)
+                || ($p_ca_id2 !== '' && !shop_admin_category_owner_check($p_ca_id2))
+                || ($p_ca_id3 !== '' && !shop_admin_category_owner_check($p_ca_id3))) {
+                alert("해당 분류의 관리회원이 아닙니다.");
+            }
         }
 
         $sql = "update {$g5['g5_shop_item_table']}
