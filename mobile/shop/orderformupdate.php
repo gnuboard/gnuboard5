@@ -149,6 +149,9 @@ if($is_member) {
     // 상품쿠폰
     $it_cp_cnt = (isset($_POST['cp_id']) && is_array($_POST['cp_id'])) ? count($_POST['cp_id']) : 0;
     $arr_it_cp_prc = array();
+    // 실제 할인에 쓴 쿠폰을 상품별로 저장한다. 사용 기록은 요청 값이 아니라 이 값만 남긴다.
+    $arr_it_cp_id = array();
+    $arr_it_cp_used = array();
     for($i=0; $i<$it_cp_cnt; $i++) {
         $cid = isset($_POST['cp_id'][$i]) ? safe_replace_regex($_POST['cp_id'][$i], 'cp_id') : '';
         $it_id = isset($_POST['it_id'][$i]) ? safe_replace_regex($_POST['it_id'][$i], 'it_id') : '';
@@ -166,6 +169,10 @@ if($is_member) {
                       and cp_method IN ( 0, 1 ) ";
         $cp = sql_fetch($sql);
         if(! (isset($cp['cp_id']) && $cp['cp_id']))
+            continue;
+
+        // 같은 쿠폰을 이 주문의 다른 상품에 이미 적용했는지
+        if(isset($arr_it_cp_used[$cp['cp_id']]))
             continue;
 
         // 사용한 쿠폰인지
@@ -216,11 +223,14 @@ if($is_member) {
 
         $tot_it_cp_price += $dc;
         $arr_it_cp_prc[$it_id] = $dc;
+        $arr_it_cp_id[$it_id] = $cp['cp_id'];
+        $arr_it_cp_used[$cp['cp_id']] = true;
     }
 
     $tot_od_price -= $tot_it_cp_price;
 
     // 주문쿠폰
+    $od_cp_used_id = '';
     if($post_od_cp_id) {
         $sql = " select cp_id, cp_type, cp_price, cp_trunc, cp_minimum, cp_maximum
                     from {$g5['g5_shop_coupon_table']}
@@ -252,6 +262,7 @@ if($is_member) {
 
             $tot_od_cp_price = $dc;
             $tot_od_price -= $tot_od_cp_price;
+            $od_cp_used_id = $cp['cp_id'];
         }
     }
 
@@ -267,6 +278,7 @@ if ((int)($row['od_price'] - $tot_cp_price) !== $i_price) {
 $send_cost = get_sendcost($tmp_cart_id);
 
 $tot_sc_cp_price = 0;
+$sc_cp_used_id = '';
 if($is_member && $send_cost > 0) {
     // 배송쿠폰
     if($post_sc_cp_id) {
@@ -297,6 +309,7 @@ if($is_member && $send_cost > 0) {
                 $dc = $send_cost;
 
             $tot_sc_cp_price = $dc;
+            $sc_cp_used_id = $cp['cp_id'];
         }
     }
 }
@@ -838,16 +851,9 @@ $od_memo = nl2br(htmlspecialchars2(stripslashes($od_memo))) . "&nbsp;";
 // 쿠폰사용내역기록
 $coupon_duplicate = false;
 if($is_member) {
-    $it_cp_cnt = (isset($_POST['cp_id']) && is_array($_POST['cp_id'])) ? count($_POST['cp_id']) : 0;
-    $arr_it_cp_logged = array();
-    for($i=0; $i<$it_cp_cnt; $i++) {
-        $cid = isset($_POST['cp_id'][$i]) ? safe_replace_regex($_POST['cp_id'][$i], 'cp_id') : '';
-        $cp_it_id = isset($_POST['it_id'][$i]) ? safe_replace_regex($_POST['it_id'][$i], 'it_id') : '';
+    // 할인 계산에서 실제로 적용한 상품쿠폰만 기록한다(요청한 쿠폰번호 순서와 무관).
+    foreach($arr_it_cp_id as $cp_it_id => $cid) {
         $cp_prc = isset($arr_it_cp_prc[$cp_it_id]) ? (int) $arr_it_cp_prc[$cp_it_id] : 0;
-
-        // 한 상품에는 상품쿠폰 하나만 기록 (동일 상품 반복 전송 무시)
-        if(isset($arr_it_cp_logged[$cp_it_id]))
-            continue;
 
         if(trim($cid)) {
             // 쿠폰 이중사용 방지: INSERT 직전 재확인
@@ -870,8 +876,6 @@ if($is_member) {
                 $coupon_duplicate = true;
                 break;
             }
-
-            $arr_it_cp_logged[$cp_it_id] = true;
         }
 
         // 쿠폰사용금액 cart에 기록
@@ -884,6 +888,10 @@ if($is_member) {
                     limit 1 ";
         sql_query($sql);
     }
+
+    // 주문·배송비 쿠폰도 할인에 실제로 적용한 쿠폰만 기록한다.
+    $post_od_cp_id = $od_cp_used_id;
+    $post_sc_cp_id = $sc_cp_used_id;
 
     if(!$coupon_duplicate && $post_od_cp_id) {
         // 쿠폰 이중사용 방지: INSERT 직전 재확인
