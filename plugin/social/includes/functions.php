@@ -476,6 +476,10 @@ function social_check_login_before($p_service=''){
     $action = isset( $_REQUEST['action'] ) ? social_escape_request($_REQUEST['action']) : '';
     $provider_name = $p_service ? $p_service : social_get_request_provider();
     $url = isset($_REQUEST['url']) ? $_REQUEST['url'] : G5_URL;
+    // 로그인 화면(bbs/login.php)보다 먼저 실행되므로 돌아갈 주소가 이 사이트인지 여기서 확인한다.
+    if ($url !== G5_URL) {
+        check_url_host($url);
+    }
     $mode = isset($_REQUEST['mode']) ? $_REQUEST['mode'] : 'login';
     $use_popup = G5_SOCIAL_USE_POPUP ? 1 : 2;
     $ss_social_provider = get_session('ss_social_provider');
