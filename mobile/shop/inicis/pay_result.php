@@ -11,6 +11,16 @@ $hash = md5(get_session('P_TID').$default['de_inicis_mid'].get_session('P_AMT'))
 if($hash !== $post_p_hash)
     alert('결제 정보가 일치하지 않습니다. 올바른 방법으로 이용해 주십시오.');
 
+// 이미 다른 주문·개인결제에 저장된 결제(TID)는 다시 쓰지 않는다.
+// 원래 결제는 정상 주문의 것이므로 여기서 취소하지 않고 중단만 한다.
+$session_tno = (string) get_session('P_TID');
+if ($session_tno === '' || inicis_tno_is_used($session_tno)) {
+    set_session('P_TID',  '');
+    set_session('P_AMT',  '');
+    set_session('P_HASH', '');
+    alert('이미 처리된 결제 정보입니다. 주문내역을 확인해 주십시오.', G5_SHOP_URL);
+}
+
 //최종결제요청 결과 성공 DB처리
 $tno             = get_session('P_TID');
 $amount          = get_session('P_AMT');

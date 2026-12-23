@@ -2436,15 +2436,38 @@ function get_shop_order_data($od_id, $type='item')
 {
     global $g5;
     
-    $od_id = preg_replace('/[^0-9a-z_-]/i', '', clean_xss_tags($od_id));
+    // 주문번호·개인결제번호는 숫자다. 숫자 외 문자를 붙여 쿼리를 실패시키거나 다른 번호와 같게 비교되지 않도록 숫자만 남기고 따옴표로 감싼다.
+    $od_id = preg_replace('/[^0-9]/', '', (string) $od_id);
 
     if( $type == 'personal' ){
-        $row = sql_fetch("select * from {$g5['g5_shop_personalpay_table']} where pp_id = $od_id ", false);
+        $row = sql_fetch("select * from {$g5['g5_shop_personalpay_table']} where pp_id = '$od_id' ", false);
     } else {
-        $row = sql_fetch("select * from {$g5['g5_shop_order_table']} where od_id = $od_id ", false);
+        $row = sql_fetch("select * from {$g5['g5_shop_order_table']} where od_id = '$od_id' ", false);
     }
 
     return $row;
+}
+
+// 결제 거래번호(TID)가 이미 주문 또는 개인결제에 저장되어 있는지 확인한다.
+function inicis_tno_is_used($tno)
+{
+    global $g5;
+
+    $tno = trim((string) $tno);
+    if ($tno === '') {
+        return false;
+    }
+
+    $tno = sql_escape_string($tno);
+
+    $row = sql_fetch(" select od_id from {$g5['g5_shop_order_table']} where od_tno = '$tno' limit 1 ", false);
+    if (!empty($row['od_id'])) {
+        return true;
+    }
+
+    $row = sql_fetch(" select pp_id from {$g5['g5_shop_personalpay_table']} where pp_tno = '$tno' limit 1 ", false);
+
+    return !empty($row['pp_id']);
 }
 
 function is_use_easypay($payname=''){
