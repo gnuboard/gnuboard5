@@ -252,8 +252,8 @@ function pg_anchor($anc_id) {
 <?php
 }
 
-$naverpay_button_js = '';
-include_once(G5_SHOP_PATH.'/settle_naverpay.inc.php');
+// 네이버페이 직접 연동을 제거했다. 이 변수를 출력하는 사용자 스킨 호환을 위해 빈 값으로 둔다.
+$naverpay_button_js = $naverpay_request_js = '';
 ?>
 
 <?php if($is_orderable) { ?>

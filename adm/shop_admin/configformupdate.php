@@ -195,12 +195,6 @@ $check_sanitize_keys = array(
 'de_inicis_cartpoint_use',      //KG이니시스 신용카드 포인트 결제
 'de_nicepay_mid',               //NICEPAY 상점아이디
 'de_nicepay_key',               //NICEPAY 상점키
-'de_naverpay_mid',              //네이버페이 가맹점 아이디
-'de_naverpay_cert_key',         //네이버페이 가맹점 인증키
-'de_naverpay_button_key',       //네이버페이 버튼 인증키
-'de_naverpay_test',             //네이버페이 결제테스트
-'de_naverpay_mb_id',            //네이버페이 결제테스트 아이디
-'de_naverpay_sendcost',         //네이버페이 추가배송비 안내
 'de_escrow_use',                //에스크로 사용
 'de_card_test',                 //결제 테스트
 'de_tax_flag_use',              //복합과세 결제
@@ -494,14 +488,6 @@ $sql = " update {$g5['g5_shop_default_table']}
                 de_member_reg_coupon_price    = '{$de_member_reg_coupon_price}',
                 de_member_reg_coupon_minimum  = '{$de_member_reg_coupon_minimum}'
                 ";
-if (defined('G5_SHOP_DIRECT_NAVERPAY') && G5_SHOP_DIRECT_NAVERPAY) {
-    $sql .= "  ,de_naverpay_mid               = '{$de_naverpay_mid}',
-                de_naverpay_cert_key          = '{$de_naverpay_cert_key}',
-                de_naverpay_button_key        = '{$de_naverpay_button_key}',
-                de_naverpay_test              = '{$de_naverpay_test}',
-                de_naverpay_mb_id             = '{$de_naverpay_mb_id}',
-                de_naverpay_sendcost          = '{$de_naverpay_sendcost}' ";
-}
 sql_query($sql);
 
 // 환경설정 > 포인트 사용

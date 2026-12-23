@@ -1,7 +1,7 @@
 <?php
 include_once('./_common.php');
-$naverpay_button_js = '';
-include_once(G5_SHOP_PATH.'/settle_naverpay.inc.php');
+// 네이버페이 직접 연동을 제거했다. 이 변수를 출력하는 사용자 스킨 호환을 위해 빈 값으로 둔다.
+$naverpay_button_js = $naverpay_request_js = '';
 
 // 보관기간이 지난 상품 삭제
 cart_item_clean();
@@ -218,9 +218,6 @@ include_once('./_head.php');
         <a href="<?php echo shop_category_url($continue_ca_id); ?>" class="btn01">쇼핑 계속하기</a>
         <button type="button" onclick="return form_check('buy');" class="btn_submit">주문하기</button>
 
-        <?php if ($naverpay_button_js) { ?>
-        <div class="cart-naverpay"><?php echo $naverpay_request_js.$naverpay_button_js; ?></div>
-        <?php } ?>
         <?php } ?>
     </div>
     </form>

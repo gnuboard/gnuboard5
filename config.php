@@ -61,7 +61,7 @@ define('G5_PLUGIN_DIR',     'plugin');
 define('G5_SKIN_DIR',       'skin');
 define('G5_EDITOR_DIR',     'editor');
 define('G5_MOBILE_DIR',     'mobile');
-define('G5_OKNAME_DIR',     'okname');
+define('G5_OKNAME_DIR',     'okname'); // KCB 본인확인 제거 후에도 사용자 스킨 호환을 위해 유지
 
 define('G5_KCPCERT_DIR',    'kcpcert');
 define('G5_KCPCERT_V2_DIR', 'kcpcert_v2');

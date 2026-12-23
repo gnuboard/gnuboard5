@@ -11,7 +11,7 @@ add_stylesheet('<link rel="stylesheet" href="'.G5_JS_URL.'/remodal/remodal-defau
 add_stylesheet('<link rel="stylesheet" href="'.get_social_skin_url().'/style.css">', 13);
 add_javascript('<script src="'.G5_JS_URL.'/remodal/remodal.js"></script>', 10);
 add_javascript('<script src="'.G5_JS_URL.'/jquery.register_form.js"></script>', 14);
-if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_ipin'] || $config['cf_cert_hp']))
+if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_hp']))
     add_javascript('<script src="'.G5_JS_URL.'/certify.js"></script>', 15);
 
 $email_msg = $is_exists_email ? '등록할 이메일이 중복되었습니다.다른 이메일을 입력해 주세요.' : ''; 
@@ -95,8 +95,6 @@ $email_msg = $is_exists_email ? '등록할 이메일이 중복되었습니다.�
                             }
                             if ($config['cf_cert_hp'])
                                 echo '<button type="button" id="win_hp_cert" class="btn_frmline">휴대폰 본인확인</button>' . PHP_EOL;
-                            if ($config['cf_cert_ipin'])
-                                echo '<button type="button" id="win_ipin_cert" class="btn_frmline">아이핀 본인확인</button>' . PHP_EOL;
 
                             echo '<span class="cert_req">(필수)</span>';
                             echo '<noscript>본인확인을 위해서는 자바스크립트 사용이 가능해야합니다.</noscript>' . PHP_EOL;
@@ -328,18 +326,6 @@ $email_msg = $is_exists_email ? '등록할 이메일이 중복되었습니다.�
                 call_sa(request_url);
             });
         <?php } ?>
-        <?php if ($config['cf_cert_use'] && $config['cf_cert_ipin']) { ?>
-            // 아이핀인증
-            var params = "";
-            $("#win_ipin_cert").click(function() {
-                if (!cert_confirm()) return false;
-                params = "?" + pageTypeParam;
-                var url = "<?php echo G5_OKNAME_URL; ?>/ipin1.php" + params;
-                certify_win_open('kcb-ipin', url);
-                return;
-            });
-
-        <?php } ?>
         <?php if ($config['cf_cert_use'] && $config['cf_cert_hp']) { ?>
             // 휴대폰인증
             var params = "";
@@ -348,10 +334,6 @@ $email_msg = $is_exists_email ? '등록할 이메일이 중복되었습니다.�
                 params = "?" + pageTypeParam;
                 <?php
                 switch ($config['cf_cert_hp']) {
-                    case 'kcb':
-                        $cert_url = G5_OKNAME_URL.'/hpcert1.php';
-                        $cert_type = 'kcb-hp';
-                        break;
                     case 'kcp':
                         $cert_url = G5_KCPCERT_URL.'/kcpcert_form.php';
                         $cert_type = 'kcp-hp';

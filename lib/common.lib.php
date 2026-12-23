@@ -4167,22 +4167,6 @@ function module_exec_check($exe, $type)
                             }
                         }
                         break;
-                    case 'okname':
-                        exec($exe.' D 2>&1', $out, $return_var);
-
-                        if($return_var == 139) {
-                            $isbinary = false;
-                            break;
-                        }
-
-                        $out_cnt = count($out);
-                        for($i=0; $i<$out_cnt; $i++) {
-                            if(strpos(strtolower($out[$i]), 'ret code') !== false) {
-                                $search = true;
-                                break;
-                            }
-                        }
-                        break;
                 }
 
                 if(!$isbinary || !$search) {

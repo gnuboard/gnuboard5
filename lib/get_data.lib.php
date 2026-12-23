@@ -13,9 +13,27 @@ function get_config($is_cache=false){
     }
 
     $sql = " select * from {$g5['config_table']} ";
-    $cache = run_replace('get_config', sql_fetch($sql));
+    $row = g5_remove_unsupported_cert_config(sql_fetch($sql));
+
+    $cache = run_replace('get_config', $row);
 
     return $cache;
+}
+
+// 제거한 KCB 본인확인 설정이 DB에 남아 있어도 화면에 KCB·아이핀 본인확인이 나오지 않게 한다.
+// 업그레이드(마이그레이션) 전 사이트와 설정을 DB에서 직접 읽는 관리자 화면에서 함께 쓴다.
+function g5_remove_unsupported_cert_config($row)
+{
+    if (is_array($row)) {
+        if (isset($row['cf_cert_hp']) && $row['cf_cert_hp'] === 'kcb') {
+            $row['cf_cert_hp'] = '';
+        }
+        if (isset($row['cf_cert_ipin'])) {
+            $row['cf_cert_ipin'] = '';
+        }
+    }
+
+    return $row;
 }
 
 function get_content_db($co_id, $is_cache=false){
