@@ -3115,6 +3115,57 @@ function is_coupon_downloaded($mb_id, $cz_id)
     return ($row['cnt'] > 0);
 }
 
+// 주문 완료 문자의 발송 빈도를 제한한다. 주문서에 입력한 번호로 문자가 가므로,
+// 비회원 무통장 주문을 반복해 임의 번호로 문자를 계속 보내게 하는 것을 막는다.
+// 제한에 걸린 문자만 빼고 돌려준다. 주문 자체는 막지 않는다.
+// $customer_hp: 주문서의 휴대폰 번호(숫자만). 이 번호로 가는 문자에 수신번호 단위 제한을 더한다.
+function shop_order_sms_rate_filter($messages, $customer_hp)
+{
+    if (!is_array($messages) || !$messages) {
+        return array();
+    }
+
+    include_once(G5_LIB_PATH.'/abuse_rate.lib.php');
+
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+    $customer_hp = preg_replace('/[^0-9]/', '', (string) $customer_hp);
+
+    // 같은 접속(IP)에서 주문 완료 문자는 연속 10회, 이후 6분에 1회. 수신번호별로는 연속 3회, 이후 20분에 1회.
+    $limits = array(
+        'ip' => array('scope' => 'shop_order_sms_ip', 'identity' => $ip, 'interval' => 360, 'burst' => 10),
+        'hp' => array('scope' => 'shop_order_sms_hp', 'identity' => $customer_hp, 'interval' => 1200, 'burst' => 3),
+    );
+    $limits = run_replace('shop_order_sms_rate_limits', $limits, $messages, $customer_hp);
+
+    $use = array();
+    if (!empty($limits['ip']) && $ip !== '') {
+        $use[] = $limits['ip'];
+    }
+    $has_customer = false;
+    foreach ($messages as $message) {
+        if ($customer_hp !== '' && isset($message['recv']) && $message['recv'] === $customer_hp) {
+            $has_customer = true;
+        }
+    }
+    if ($has_customer && !empty($limits['hp'])) {
+        $use[] = $limits['hp'];
+    }
+    if (!$use) {
+        return $messages;
+    }
+
+    // false: 한도 초과. 저장소 오류(null)는 주문 안내가 빠지지 않도록 그대로 보낸다.
+    if (g5_abuse_rate_allow_many($use) !== false) {
+        return $messages;
+    }
+
+    if (function_exists('add_order_post_log')) {
+        add_order_post_log('주문 완료 문자 발송 빈도 제한으로 문자를 보내지 않음');
+    }
+
+    return array();
+}
+
 //==============================================================================
 // 쇼핑몰 라이브러리 모음 끝
 //==============================================================================;

@@ -1037,6 +1037,10 @@ if($config['cf_sms_use'] && ($default['de_sms_use2'] || $default['de_sms_use3'])
             $sms_count++;
         }
 
+        // 주문 완료 문자 발송 빈도 제한: 제한에 걸리면 주문은 그대로 두고 문자만 보내지 않는다.
+        $sms_messages = shop_order_sms_rate_filter($sms_messages, preg_replace('/[^0-9]/', '', $od_hp));
+        $sms_count = count($sms_messages);
+
         // SMS 전송
         if($sms_count > 0) {
             if($config['cf_sms_type'] == 'LMS') {
