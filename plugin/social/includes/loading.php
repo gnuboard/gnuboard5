@@ -26,11 +26,12 @@ if (!defined('_GNUBOARD_')) exit;
             window.location.href = window.location.href + "&redirect_to_idp=1";
         </script>
         <?php } else { ?>
-		<form name="loginform" method="post" action="<?php echo $login_action_url; ?>">
-			<input type="hidden" id="url" name="url" value="<?php echo $url ?>">
-			<input type="hidden" id="provider" name="provider" value="<?php echo $provider ?>">
-            <input type="hidden" id="mb_id" name="mb_id" value="<?php echo $mb_id ?>">
-            <input type="hidden" id="mb_password" name="mb_password" value="<?php echo $mb_password ?>">
+		<form name="loginform" method="post" action="<?php echo htmlspecialchars((string) $login_action_url, ENT_QUOTES, 'UTF-8'); ?>">
+			<?php // 요청에서 온 값이므로 속성 값으로 인코딩해 출력한다. ?>
+			<input type="hidden" id="url" name="url" value="<?php echo htmlspecialchars(stripslashes((string) $url), ENT_QUOTES, 'UTF-8'); ?>">
+			<input type="hidden" id="provider" name="provider" value="<?php echo htmlspecialchars(stripslashes((string) $provider), ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="hidden" id="mb_id" name="mb_id" value="<?php echo htmlspecialchars(stripslashes((string) $mb_id), ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="hidden" id="mb_password" name="mb_password" value="<?php echo htmlspecialchars(stripslashes((string) $mb_password), ENT_QUOTES, 'UTF-8'); ?>">
 		</form>
 		<script>
 			function init()

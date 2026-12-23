@@ -100,8 +100,8 @@ $temp_row = sql_fetch(" select * from {$g5['g5_shop_order_data_table']}
 if (empty($temp_row['od_id'])) {
     $exists_order = get_shop_order_data($oid);
     if (!empty($exists_order['od_tno'])) {
+        // 서명 검증 전이므로 세션을 바꾸지 않는다. 이 브라우저에 같은 주문번호가 있는 주문자만 주문 상세로 간다.
         inicis_pro_audit_order_saved($oid, $exists_order['od_tno'], 'order', 'system');
-        set_session('ss_order_id', $oid);
         exists_inicis_shop_order($oid, array(), $exists_order['od_time'], $exists_order['od_ip']);
         exit;
     }
@@ -109,8 +109,6 @@ if (empty($temp_row['od_id'])) {
     $exists_personal = get_shop_order_data($oid, 'personal');
     if (!empty($exists_personal['pp_tno'])) {
         inicis_pro_audit_order_saved($oid, $exists_personal['pp_tno'], 'personal', 'system');
-        set_session('ss_personalpay_id', $oid);
-        set_session('ss_personalpay_hash', md5($exists_personal['pp_id'].$exists_personal['pp_price'].$exists_personal['pp_time']));
         exists_inicis_shop_order($oid, $exists_personal, $exists_personal['pp_time'], $exists_personal['pp_ip']);
         exit;
     }

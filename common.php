@@ -63,6 +63,16 @@ include_once($g5_path['path'].'/config.php');   // 설정 파일
 
 unset($g5_path);
 
+// 제거한 KCB 본인확인(plugin/okname), 네이버 신디케이션(plugin/syndi)과 네이버페이 직접 연동(shop/naverpay) 파일이
+// 기존 사이트에 남아 있어도 실행되지 않게 한다. 세 디렉터리의 _common.php가 이 파일을 불러오므로 패치 ZIP만 덮어쓴 사이트도 막힌다.
+if (isset($_SERVER['SCRIPT_NAME']) && preg_match('~/(?:'.preg_quote(G5_PLUGIN_DIR, '~').'/(?:'.preg_quote(G5_OKNAME_DIR, '~').'|'.preg_quote(G5_SYNDI_DIR, '~').')|shop/naverpay)/~i', str_replace('\\', '/', $_SERVER['SCRIPT_NAME']))) {
+    if (!headers_sent()) {
+        header('HTTP/1.1 410 Gone');
+        header('Content-Type: text/plain; charset=utf-8');
+    }
+    exit('지원을 종료하여 제거된 기능입니다.');
+}
+
 // IIS 에서 SERVER_ADDR 서버변수가 없다면
 if (!isset($_SERVER['SERVER_ADDR'])) {
     $_SERVER['SERVER_ADDR'] = isset($_SERVER['LOCAL_ADDR']) ? $_SERVER['LOCAL_ADDR'] : '';
@@ -356,10 +366,6 @@ if( !function_exists('shop_check_is_pay_page') ){
             $plugin_dir.'/kcpcert/find_kcpcert_result.php',
             $plugin_dir.'/kcpcert_v2/kcpcert_result.php',
             $plugin_dir.'/kcpcert_v2/find_kcpcert_result.php',
-            $plugin_dir.'/okname/hpcert2.php',
-            $plugin_dir.'/okname/find_hpcert2.php',
-            $plugin_dir.'/okname/ipin2.php',
-            $plugin_dir.'/okname/find_ipin2.php',
         );
 
         $server_script_name = str_replace('\\', '/', $_SERVER['SCRIPT_NAME']);

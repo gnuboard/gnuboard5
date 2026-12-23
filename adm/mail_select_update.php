@@ -36,7 +36,8 @@ $ma_id = isset($_POST['ma_id']) ? (int) $_POST['ma_id'] : 0;
 $select_member_list = isset($_POST['ma_list']) ? trim($_POST['ma_list']) : '';
 
 //print_r2($_POST); EXIT;
-$member_list = explode("\n", conv_unescape_nl($select_member_list));
+// conv_unescape_nl()은 역슬래시+r 두 글자를 지워 addslashes의 역슬래시 짝을 어긋나게 하므로 쓰지 않는다.
+$member_list = preg_split('/\r\n|\r|\n/', stripslashes($select_member_list));
 
 // 메일내용 가져오기
 $sql = "select ma_subject, ma_content from {$g5['mail_table']} where ma_id = '$ma_id' ";
@@ -56,16 +57,18 @@ for ($i = 0; $i < count($member_list); $i++) {
         $mb_md5 = md5($mb_id . $to_email . $datetime);
 
         $content = $ma['ma_content'];
-        $content = preg_replace("/{이름}/", $name, (string)$content);
-        $content = preg_replace("/{닉네임}/", $nick, (string)$content);
-        $content = preg_replace("/{회원아이디}/", $mb_id, (string)$content);
-        $content = preg_replace("/{이메일}/", $to_email, (string)$content);
+        // 회원이 입력한 값이므로 HTML 메일 본문에 문자로 넣는다.
+        $content = str_replace('{이름}', get_text($name), (string)$content);
+        $content = str_replace('{닉네임}', get_text($nick), (string)$content);
+        $content = str_replace('{회원아이디}', get_text($mb_id), (string)$content);
+        $content = str_replace('{이메일}', get_text($to_email), (string)$content);
 
-        $content = $content . "<hr size=0><p><span style='font-size:9pt; font-family:굴림'>▶ 더 이상 정보 수신을 원치 않으시면 [<a href='" . ($security_mail_url . '/' . G5_BBS_DIR) . "/email_stop.php?mb_id={$mb_id}&amp;mb_md5={$mb_md5}' target='_blank'>수신거부</a>] 해 주십시오.</span></p>";
+        $content = $content . "<hr size=0><p><span style='font-size:9pt; font-family:굴림'>▶ 더 이상 정보 수신을 원치 않으시면 [<a href='" . ($security_mail_url . '/' . G5_BBS_DIR) . "/email_stop.php?mb_id=" . urlencode($mb_id) . "&amp;mb_md5={$mb_md5}' target='_blank'>수신거부</a>] 해 주십시오.</span></p>";
 
         mailer($config['cf_admin_email_name'], $config['cf_admin_email'], $to_email, $subject, $content, 1);
 
-        echo "<script> document.all.cont.innerHTML += '$cnt. $to_email ($mb_id : $name)<br>'; </script>\n";
+        // 발송 목록은 HTML로 인코딩한 뒤 JS 문자열 리터럴로 출력한다.
+        echo "<script> document.all.cont.innerHTML += " . get_js_safe_string(get_text($cnt . '. ' . $to_email . ' (' . $mb_id . ' : ' . $name . ')') . '<br>') . "; </script>\n";
         //echo "+";
         flush();
         ob_flush();

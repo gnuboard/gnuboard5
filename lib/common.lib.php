@@ -379,15 +379,38 @@ function url_auto_link($str)
 
     $attr_nofollow = (function_exists('check_html_link_nofollow') && check_html_link_nofollow('url_auto_link')) ? ' rel="nofollow"' : '';
     $str = str_replace(array("&lt;", "&gt;", "&amp;", "&quot;", "&nbsp;", "&#039;"), array("\t_lt_\t", "\t_gt_\t", "&", "\"", "\t_nbsp_\t", "'"), $str);
-    //$str = preg_replace("`(?:(?:(?:href|src)\s*=\s*(?:\"|'|)){0})((http|https|ftp|telnet|news|mms)://[^\"'\s()]+)`", "<A HREF=\"\\1\" TARGET='{$config['cf_link_target']}'>\\1</A>", $str);
+
+    // 주소·www·이메일 규칙을 하나의 정규식으로 한 번만 치환한다.
+    // 규칙을 차례로 적용하면 앞 규칙이 만든 링크의 HREF 값 안을 다음 규칙이 다시 바꿔
+    // 따옴표가 속성을 닫고 나머지 글자가 이벤트 속성이 되는 문제가 있었다.
+    $patterns = array();
     if ($has_url_scheme) {
-        $str = preg_replace("/([^(href=\"?'?)|(src=\"?'?)]|\(|^)((http|https|ftp|telnet|news|mms):\/\/[a-zA-Z0-9\.-]+\.[가-힣\xA1-\xFEa-zA-Z0-9\.:&#!=_\?\/~\+%@;\-\|\,\(\)]+)/i", "\\1<A HREF=\"\\2\" TARGET=\"{$config['cf_link_target']}\" $attr_nofollow>\\2</A>", $str);
+        $patterns[] = "(?P<url_prefix>[^(href=\"?'?)|(src=\"?'?)]|\(|^)(?P<url>(?:http|https|ftp|telnet|news|mms):\/\/[a-zA-Z0-9\.-]+\.[가-힣\xA1-\xFEa-zA-Z0-9\.:&#!=_\?\/~\+%@;\-\|\,\(\)]+)";
     }
     if ($has_www) {
-        $str = preg_replace("/(^|[\"'\s(])(www\.[^\"'\s()]+)/i", "\\1<A HREF=\"http://\\2\" TARGET=\"{$config['cf_link_target']}\" $attr_nofollow>\\2</A>", $str);
+        $patterns[] = "(?P<www_prefix>^|[\"'\s(])(?P<www>www\.[^\"'\s()]+)";
     }
     if ($has_at) {
-        $str = preg_replace("/[0-9a-z_-]+@[a-z0-9._-]{4,}/i", "<a href=\"mailto:\\0\" $attr_nofollow>\\0</a>", $str);
+        $patterns[] = "(?P<email>[0-9a-z_-]+@[a-z0-9._-]{4,})";
+    }
+
+    if ($patterns) {
+        $link_target = htmlspecialchars((string) $config['cf_link_target'], ENT_QUOTES, 'UTF-8');
+        $str = preg_replace_callback('/'.implode('|', $patterns).'/i', function ($m) use ($link_target, $attr_nofollow) {
+            if (isset($m['url']) && $m['url'] !== '') {
+                $url = url_auto_link_escape($m['url']);
+                return $m['url_prefix'].'<A HREF="'.$url.'" TARGET="'.$link_target.'" '.$attr_nofollow.'>'.$url.'</A>';
+            }
+            if (isset($m['www']) && $m['www'] !== '') {
+                $url = url_auto_link_escape($m['www']);
+                return $m['www_prefix'].'<A HREF="http://'.$url.'" TARGET="'.$link_target.'" '.$attr_nofollow.'>'.$url.'</A>';
+            }
+            if (isset($m['email']) && $m['email'] !== '') {
+                $email = url_auto_link_escape($m['email']);
+                return '<a href="mailto:'.$email.'" '.$attr_nofollow.'>'.$email.'</a>';
+            }
+            return $m[0];
+        }, $str);
     }
     $str = str_replace(array("\t_nbsp_\t", "\t_lt_\t", "\t_gt_\t", "'"), array("&nbsp;", "&lt;", "&gt;", "&#039;"), $str);
 
@@ -413,6 +436,13 @@ function url_auto_link($str)
     */
 
     return run_replace('url_auto_link', $str, $ori_str);
+}
+
+// 자동 링크의 주소·글자를 속성과 본문에 안전하게 넣는다.
+// 본문에 입력한 문자 참조(&#x28; 등)는 기존처럼 그대로 두고, 따옴표·꺾쇠는 문자 참조로 바꾼다.
+function url_auto_link_escape($str)
+{
+    return htmlspecialchars((string) $str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
 }
 
 
@@ -4162,22 +4192,6 @@ function module_exec_check($exe, $type)
                         $out_cnt = count($out);
                         for($i=0; $i<$out_cnt; $i++) {
                             if(strpos($out[$i], 'CLIENT') !== false) {
-                                $search = true;
-                                break;
-                            }
-                        }
-                        break;
-                    case 'okname':
-                        exec($exe.' D 2>&1', $out, $return_var);
-
-                        if($return_var == 139) {
-                            $isbinary = false;
-                            break;
-                        }
-
-                        $out_cnt = count($out);
-                        for($i=0; $i<$out_cnt; $i++) {
-                            if(strpos(strtolower($out[$i]), 'ret code') !== false) {
                                 $search = true;
                                 break;
                             }

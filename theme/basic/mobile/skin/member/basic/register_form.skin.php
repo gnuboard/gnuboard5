@@ -4,7 +4,7 @@ if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
 // add_stylesheet('css 구문', 출력순서); 숫자가 작을 수록 먼저 출력됨
 add_stylesheet('<link rel="stylesheet" href="'.$member_skin_url.'/style.css">', 0);
 add_javascript('<script src="'.G5_JS_URL.'/jquery.register_form.js"></script>', 0);
-if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_ipin'] || $config['cf_cert_hp']))
+if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_hp']))
     add_javascript('<script src="'.G5_JS_URL.'/certify.js"></script>', 0);
 ?>
 
@@ -53,9 +53,6 @@ if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_ipi
                     $desc_name = ' - 본인확인 시 자동입력';
                     $desc_phone = ' - 본인확인 시 자동입력';
 
-                    if (!$config['cf_cert_simple'] && !$config['cf_cert_hp'] && $config['cf_cert_ipin']) {
-                        $desc_phone = '';
-                    }
             ?>
             <li>
                 <?php
@@ -64,8 +61,6 @@ if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_ipi
                     }
                     if ($config['cf_cert_hp'])
                         echo '<button type="button" id="win_hp_cert" class="btn_frmline btn">휴대폰 본인확인</button>'.PHP_EOL;
-                    if ($config['cf_cert_ipin'])
-                        echo '<button type="button" id="win_ipin_cert" class="btn_frmline btn">아이핀 본인확인</button>'.PHP_EOL;
 	
                     echo '<span class="cert_req">(필수)</span>';
 	                echo '<noscript>본인확인을 위해서는 자바스크립트 사용이 가능해야합니다.</noscript>'.PHP_EOL;
@@ -400,18 +395,6 @@ if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_ipi
             call_sa(request_url);
         });
         <?php } ?>
-        <?php if($config['cf_cert_use'] && $config['cf_cert_ipin']) { ?>
-        // 아이핀인증
-        var params = "";
-        $("#win_ipin_cert").click(function() {
-            if(!cert_confirm()) return false;
-            params = "?" + pageTypeParam;
-            var url = "<?php echo G5_OKNAME_URL; ?>/ipin1.php"+params;
-            certify_win_open('kcb-ipin', url);
-            return;
-        });
-
-        <?php } ?>
         <?php if($config['cf_cert_use'] && $config['cf_cert_hp']) { ?>
         // 휴대폰인증
         var params = "";
@@ -420,10 +403,6 @@ if ($config['cf_cert_use'] && ($config['cf_cert_simple'] || $config['cf_cert_ipi
             params = "?" + pageTypeParam;
             <?php     
             switch($config['cf_cert_hp']) {
-                case 'kcb':                    
-                    $cert_url = G5_OKNAME_URL.'/hpcert1.php';
-                    $cert_type = 'kcb-hp';
-                    break;
                 case 'kcp':
                     $cert_url = G5_KCPCERT_URL.'/kcpcert_form.php';
                     $cert_type = 'kcp-hp';

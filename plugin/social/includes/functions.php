@@ -229,7 +229,8 @@ function social_user_profile_replace( $mb_id, $provider, $profile ){
     $sql = sprintf("SELECT mp_no, mb_id from {$g5['social_profile_table']} where provider= '%s' and identifier = '%s' ", $provider, $profile->identifier);
     $result = sql_query($sql);
     for($i=0;$row=sql_fetch_array($result);$i++){   //혹시 맞지 않는 데이터가 있으면 삭제합니다.
-        if( $row['mb_id'] != $mb_id ){
+        // 숫자 아이디끼리 숫자로 비교되지 않도록 문자열로 엄격하게 비교한다.
+        if( (string) $row['mb_id'] !== (string) $mb_id ){
            sql_query(sprintf("DELETE FROM {$g5['social_profile_table']} where mp_no=%d", $row['mp_no']));
         }
     }
@@ -475,6 +476,10 @@ function social_check_login_before($p_service=''){
     $action = isset( $_REQUEST['action'] ) ? social_escape_request($_REQUEST['action']) : '';
     $provider_name = $p_service ? $p_service : social_get_request_provider();
     $url = isset($_REQUEST['url']) ? $_REQUEST['url'] : G5_URL;
+    // 로그인 화면(bbs/login.php)보다 먼저 실행되므로 돌아갈 주소가 이 사이트인지 여기서 확인한다.
+    if ($url !== G5_URL) {
+        check_url_host($url);
+    }
     $mode = isset($_REQUEST['mode']) ? $_REQUEST['mode'] : 'login';
     $use_popup = G5_SOCIAL_USE_POPUP ? 1 : 2;
     $ss_social_provider = get_session('ss_social_provider');
@@ -846,7 +851,8 @@ function social_is_login_password_check($mb_id){
         // db에 이미 쇼셜 계정이 존재하는 경우에는
         if( $user_provider = social_get_data('provider', $provider_name, $user_profile) ){
 
-            if($user_provider['mb_id'] == $mb_id)
+            // '01012345678' == '1012345678'처럼 숫자 아이디가 같다고 판단되지 않도록 문자열로 엄격하게 비교한다.
+            if((string) $mb_id !== '' && (string) $user_provider['mb_id'] === (string) $mb_id)
                 return true;
         }
     }
@@ -1088,7 +1094,8 @@ function social_nonce_create( $action = '' , $user='' , $provider = '' ){
 
 function social_nonce_is_valid( $nonce , $action = '' , $user='' , $provider = '' ){
     // Nonce generated 0-12 hours ago
-    if ( substr(social_nonce_generate_hash( $action , $user, $provider ), -12, 10) == $nonce ){
+    // 해시 일부가 '0e…' 형태일 때 숫자로 같게 비교되지 않도록 문자열로 비교한다.
+    if ( is_string($nonce) && hash_equals(substr(social_nonce_generate_hash( $action , $user, $provider ), -12, 10), $nonce) ){
         return true;
     }
     return false;

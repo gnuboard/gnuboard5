@@ -65,9 +65,8 @@ check(g5_tls_http_post('http://kssa.inicis.com/', '') === false, '공통 g5_tls_
 $hc = src('shop/inicis/libs/HttpClient.php');
 check(strpos($hc, 'stream_context_create(g5_stream_tls_context_options($this->host))') !== false && strpos($hc, '@fsockopen') === false,
     '공통 이니시스 웹표준 승인 HttpClient가 검증 컨텍스트로 연결');
-foreach (array('shop/naverpay/naverpay_order.php', 'shop/naverpay/naverpay_wish.php') as $rel) {
-    check(strpos(src($rel), 'g5_stream_tls_context_options($req_host)') !== false && strpos(src($rel), '@fsockopen') === false, '공통 '.$rel.' 검증 컨텍스트로 연결');
-}
+// 네이버페이 직접 연동(shop/naverpay)은 5.6.67에서 제거했다.
+check(!file_exists($GLOBALS['root'].'/shop/naverpay'), '제거한 네이버페이 직접 연동(shop/naverpay) 없음');
 
 // is_inicis_url_return: https, 포트·사용자 정보 없음, 허용 호스트 정확히 일치
 $hosts = array('kssa.inicis.com', 'fcsa.inicis.com');

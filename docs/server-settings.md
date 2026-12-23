@@ -17,6 +17,7 @@
 | `G5_DOMAIN` | 5.6.37 | 비어 있음 | 모든 사이트 |
 | `G5_ORDER_DATA_ACCESS_TTL` | 5.6.39 | 7200초 | 결제창을 오래 띄워 두는 쇼핑몰 |
 | `password_lost_rate_policy` 훅 | 5.6.42 | IP 10회/6초 등 | 관리자 설정으로 부족한 경우 |
+| `shop_order_sms_rate_limits` 훅 | 5.6.67 | IP 연속 10회·6분에 1회, 수신번호 연속 3회·20분에 1회 | 한 IP에서 주문이 많이 들어오는 쇼핑몰 |
 | `G5_KCP_REST_*` | 5.6.44 / 5.6.59 | 없음 | KCP REST API를 사용하는 쇼핑몰 |
 | `G5_CERT_FIND_TTL` | 5.6.51 | 600초 | 본인인증 비밀번호 찾기 사용 사이트 |
 | `G5_SESSION_COOKIE_SAMESITE` | 5.6.64 | `Lax` | 결제·본인인증 후 로그인이 풀리거나 주문이 거부되는 사이트 |
@@ -254,6 +255,34 @@ array(
 ```
 
 반환한 값이 올바른 형식이 아니면 비밀번호 찾기가 처리되지 않으므로 세 항목을 모두 유지해 주세요.
+
+### `shop_order_sms_rate_limits`: 주문 완료 문자 발송 빈도 제한 (5.6.67)
+
+SMS를 사용하는 쇼핑몰은 주문 완료 문자(주문 안내·무통장 입금계좌 안내)를 짧은 시간에 반복해서 보내지 않도록 제한합니다. 제한에 걸려도 주문은 정상 접수되고 문자만 보내지 않습니다. 기본값으로 충분하면 훅이 필요 없습니다.
+
+기본 정책은 다음과 같습니다(`burst`: 연속 허용 횟수, `interval`: 1회가 회복되는 간격(초)). `ip`는 같은 접속(IP), `hp`는 주문서에 적은 같은 휴대폰 번호에 적용합니다.
+
+```php
+array(
+    'ip' => array('scope' => 'shop_order_sms_ip', 'identity' => '<접속 IP>', 'interval' => 360, 'burst' => 10),
+    'hp' => array('scope' => 'shop_order_sms_hp', 'identity' => '<휴대폰 번호>', 'interval' => 1200, 'burst' => 3),
+);
+```
+
+사내에서 대량으로 주문하거나 프록시 뒤에 있어 한 IP로 주문이 많이 들어오는 쇼핑몰은 `extend/`의 직접 만든 파일에서 값을 바꿀 수 있습니다. `scope`와 `identity`는 그대로 두고 `interval`·`burst`만 바꿉니다. 항목을 `false`로 바꾸면 그 제한을 쓰지 않습니다.
+
+```php
+<?php
+if (!defined('_GNUBOARD_')) exit;
+
+function site_order_sms_rate_limits($limits)
+{
+    $limits['ip']['burst'] = 50;      // 같은 IP 연속 50회
+    $limits['ip']['interval'] = 60;   // 이후 1분에 1회
+    return $limits;
+}
+add_replace('shop_order_sms_rate_limits', 'site_order_sms_rate_limits', 10, 1);
+```
 
 ## 7. 웹 서버 설정
 

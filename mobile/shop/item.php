@@ -195,10 +195,10 @@ if($ca_dir_check) {
 define('G5_SHOP_CSS_URL', str_replace(G5_PATH, G5_URL, $skin_dir));
 
 $g5['title'] = $it['it_name'].' &gt; '.$it['ca_name'];
-$naverpay_button_js = '';
+// 네이버페이 직접 연동을 제거했다. 이 변수를 출력하는 사용자 스킨 호환을 위해 빈 값으로 둔다.
+$naverpay_button_js = $naverpay_request_js = '';
 
 include_once(G5_MSHOP_PATH.'/_head.php');
-include_once(G5_SHOP_PATH.'/settle_naverpay.inc.php');
 
 // 상단 HTML
 echo run_replace('shop_it_mobile_head_html', '<div id="sit_hhtml">'.conv_content($it['it_mobile_head_html'], 1).'</div>', $it);

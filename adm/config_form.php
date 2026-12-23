@@ -10,7 +10,7 @@ if ($is_admin != 'super') {
 
 // https://github.com/gnuboard/gnuboard5/issues/296 이슈처리
 $sql = " select * from {$g5['config_table']} limit 1";
-$config = sql_fetch($sql);
+$config = g5_remove_unsupported_cert_config(sql_fetch($sql));
 require_once G5_LIB_PATH.'/abuse_rate.lib.php';
 $password_lost_policy = g5_password_lost_rate_policy();
 if ($password_lost_policy === false) $password_lost_policy = g5_password_lost_rate_defaults();
@@ -321,23 +321,6 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                             <textarea name="cf_add_meta" id="cf_add_meta"><?php echo get_text($config['cf_add_meta']); ?></textarea>
                         </td>
                     </tr>
-                    <tr>
-                        <th scope="row"><label for="cf_syndi_token">네이버 신디케이션 연동키</label></th>
-                        <td colspan="3">
-                            <?php if (!function_exists('curl_init')) {
-                                echo help('<b>경고) curl이 지원되지 않아 네이버 신디케이션을 사용할수 없습니다.</b>');
-                            } ?>
-                            <?php echo help('네이버 신디케이션 연동키(token)을 입력하면 네이버 신디케이션을 사용할 수 있습니다.<br>연동키는 <a href="http://webmastertool.naver.com/" target="_blank"><u>네이버 웹마스터도구</u></a> -> 네이버 신디케이션에서 발급할 수 있습니다.') ?>
-                            <input type="text" name="cf_syndi_token" value="<?php echo isset($config['cf_syndi_token']) ? get_sanitize_input($config['cf_syndi_token']) : ''; ?>" id="cf_syndi_token" class="frm_input" size="70">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="cf_syndi_except">네이버 신디케이션 제외게시판</label></th>
-                        <td colspan="3">
-                            <?php echo help('네이버 신디케이션 수집에서 제외할 게시판 아이디를 | 로 구분하여 입력하십시오. 예) notice|adult<br>참고로 그룹접근사용 게시판, 글읽기 권한 2 이상 게시판, 비밀글은 신디케이션 수집에서 제외됩니다.') ?>
-                            <input type="text" name="cf_syndi_except" value="<?php echo isset($config['cf_syndi_except']) ? get_sanitize_input($config['cf_syndi_except']) : ''; ?>" id="cf_syndi_except" class="frm_input" size="70">
-                        </td>
-                    </tr>
                 </tbody>
             </table>
         </div>
@@ -605,12 +588,18 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                                 <?php echo option_selected("1", $config['cf_cert_use'], "테스트"); ?>
                                 <?php echo option_selected("2", $config['cf_cert_use'], "실서비스"); ?>
                             </select>
+                            <?php if ($config['cf_cert_use'] && !$config['cf_cert_hp'] && !$config['cf_cert_simple']) { ?>
+                            <div style="margin-top:8px; padding:10px 12px; background:#fdecea; border:1px solid #f5c2c0;">
+                                <strong>사용할 수 있는 본인확인 서비스가 없습니다.</strong> 코리아크레딧뷰로(KCB) 휴대폰·아이핀 본인확인은 지원을 종료하여 제거되었습니다.<br>
+                                KG이니시스 통합인증(간편인증) 또는 NHN KCP 휴대폰 본인확인(api_v2)을 설정하거나 본인확인을 사용안함으로 바꿔 주십시오. 본인확인 필수를 켠 상태에서는 회원가입과 본인확인이 필요한 화면을 이용할 수 없습니다.
+                            </div>
+                            <?php } ?>
                         </td>
                     </tr>
                     <tr>
                         <th scope="row" class="cf_cert_service"><label for="cf_cert_find">회원정보찾기</label></th>
                         <td class="cf_cert_service">
-                            <?php echo help('휴대폰/아이핀 본인확인을 이용하시다가 간편인증을 이용하시는 경우, 기존 회원은 아이디/비밀번호 찾기에 사용할 수 없을 수 있습니다.') ?>
+                            <?php echo help('휴대폰 본인확인을 이용하시다가 간편인증을 이용하시는 경우, 기존 회원은 아이디/비밀번호 찾기에 사용할 수 없을 수 있습니다.') ?>
                             <input type="checkbox" name="cf_cert_find" id="cf_cert_find" value="1" <?php if (isset($config['cf_cert_find']) && $config['cf_cert_find'] == 1) { echo "checked"; } ?>><label for="cf_cert_find"> 아이디/비밀번호 찾기에 사용하기</label>
                         </td>
                     </tr>
@@ -639,7 +628,6 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                         <td class="cf_cert_service">
                             <select name="cf_cert_hp" id="cf_cert_hp">
                                 <?php echo option_selected("", $config['cf_cert_hp'], "사용안함"); ?>
-                                <?php echo option_selected("kcb", $config['cf_cert_hp'], "코리아크레딧뷰로(KCB) 휴대폰 본인확인"); ?>
                                 <?php echo option_selected("kcp", $config['cf_cert_hp'], "NHN KCP 휴대폰 본인확인"); ?>
                                 <?php echo option_selected("kcp_v2", $config['cf_cert_hp'], "NHN KCP 휴대폰 본인확인(api_v2)"); ?>
                             </select>
@@ -668,15 +656,6 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row" class="cf_cert_service"><label for="cf_cert_ipin">아이핀 본인확인</label></th>
-                        <td class="cf_cert_service">
-                            <select name="cf_cert_ipin" id="cf_cert_ipin">
-                                <?php echo option_selected("", $config['cf_cert_ipin'], "사용안함"); ?>
-                                <?php echo option_selected("kcb", $config['cf_cert_ipin'], "코리아크레딧뷰로(KCB) 아이핀"); ?>
-                            </select>
-                        </td>
-                    </tr>
-                    <tr>
                         <th scope="row" class="cf_cert_service"><label for="cf_cert_kg_cd">KG이니시스 간편인증 MID</label></th>
                         <td class="cf_cert_service">
                             <span class="sitecode">SRA</span>
@@ -688,13 +667,6 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                         <th scope="row" class="cf_cert_service"><label for="cf_cert_kg_cd">KG이니시스 간편인증 API KEY</label></th>
                         <td class="cf_cert_service">
                             <input type="text" name="cf_cert_kg_cd" value="<?php echo get_sanitize_input($config['cf_cert_kg_cd']); ?>" id="cf_cert_kg_cd" class="frm_input" size="40" minlength="32" maxlength="32">
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row" class="cf_cert_service"><label for="cf_cert_kcb_cd">코리아크레딧뷰로<br>KCB 회원사ID</label></th>
-                        <td class="cf_cert_service">
-                            <?php echo help('KCB 회원사ID를 입력해 주십시오.<br>서비스에 가입되어 있지 않다면, KCB와 계약체결 후 회원사ID를 발급 받으실 수 있습니다.<br>이용하시려는 서비스에 대한 계약을 아이핀, 휴대폰 본인확인 각각 체결해주셔야 합니다.<br>아이핀 본인확인 테스트의 경우에는 KCB 회원사ID가 필요 없으나,<br>휴대폰 본인확인 테스트의 경우 KCB 에서 따로 발급 받으셔야 합니다.') ?>
-                            <input type="text" name="cf_cert_kcb_cd" value="<?php echo get_sanitize_input($config['cf_cert_kcb_cd']); ?>" id="cf_cert_kcb_cd" class="frm_input" size="20">
                         </td>
                     </tr>
                     <tr>
@@ -721,7 +693,7 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                     <tr>
                         <th scope="row" class="cf_cert_service"><label for="cf_cert_limit">본인확인 이용제한</label></th>
                         <td class="cf_cert_service">
-                            <?php echo help('1일 단위 본인인증을 시도할 수 있는 최대횟수를 지정합니다. (0으로 설정 시 무한으로 인증시도 가능)<br>아이핀/휴대폰/간편인증에서 개별 적용됩니다.)'); ?>
+                            <?php echo help('1일 단위 본인인증을 시도할 수 있는 최대횟수를 지정합니다. (0으로 설정 시 무한으로 인증시도 가능)<br>휴대폰/간편인증에서 개별 적용됩니다.)'); ?>
                             <input type="text" name="cf_cert_limit" value="<?php echo (int) $config['cf_cert_limit']; ?>" id="cf_cert_limit" class="frm_input" size="3"> 회
                         </td>
                     </tr>
@@ -1413,30 +1385,6 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
 <?php
 // 본인확인 모듈 실행권한 체크
 if ($config['cf_cert_use']) {
-    // kcb일 때
-    if ($config['cf_cert_ipin'] == 'kcb' || $config['cf_cert_hp'] == 'kcb') {
-        // 실행모듈
-        if (strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN') {
-            if (PHP_INT_MAX == 2147483647) { // 32-bit
-                $exe = G5_OKNAME_PATH . '/bin/okname';
-            } else {
-                $exe = G5_OKNAME_PATH . '/bin/okname_x64';
-            }
-        } else {
-            if (PHP_INT_MAX == 2147483647) { // 32-bit
-                $exe = G5_OKNAME_PATH . '/bin/okname.exe';
-            } else {
-                $exe = G5_OKNAME_PATH . '/bin/oknamex64.exe';
-            }
-        }
-
-        echo module_exec_check($exe, 'okname');
-
-        if (is_dir(G5_OKNAME_PATH . '/log') && is_writable(G5_OKNAME_PATH . '/log') && function_exists('check_log_folder')) {
-            check_log_folder(G5_OKNAME_PATH . '/log');
-        }
-    }
-
     // kcp일 때
     if ($config['cf_cert_hp'] == 'kcp') {
         

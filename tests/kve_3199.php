@@ -96,9 +96,11 @@ $bad = array();
 foreach ($skins as $d) if (!preg_match('/<input type="hidden" name="token" value="<\?php echo [^>]*\$password_reset_token/', src($d.'/password_reset.skin.php'))) $bad[] = $d;
 check(!$bad, '재설정 스킨 4곳 토큰 필드 '.implode(',', $bad));
 $finds = array('plugin/inicert/ini_find_result.php', 'plugin/kcpcert/find_kcpcert_result.php', 'plugin/kcpcert_v2/find_kcpcert_result.php',
-    'plugin/lgxpay/find_AuthOnlyRes.php', 'plugin/okname/find_hpcert2.php', 'plugin/okname/find_ipin2.php');
+    'plugin/lgxpay/find_AuthOnlyRes.php');
 $bad = array();
 foreach ($finds as $f) { $s = src($f); if (strpos($s, 'g5_set_cert_find_member(') === false || preg_match("/set_session\(['\"]ss_cert_mb_id/", $s)) $bad[] = $f; }
-check(!$bad, '찾기 결과 6개 경로가 인증 시각 기록 '.implode(',', $bad));
+check(!$bad, '찾기 결과 4개 경로가 인증 시각 기록 '.implode(',', $bad));
+// KCB(plugin/okname) 찾기 결과 2개 경로는 5.6.67에서 제거했다.
+check(!file_exists($root.'/plugin/okname'), '제거한 KCB 본인확인(plugin/okname) 없음');
 
 echo 'TOTAL '.$checks."\n";
