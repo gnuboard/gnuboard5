@@ -648,6 +648,46 @@ function get_it_imageurl($it_id)
 }
 
 
+// 주문 확정(장바구니 상태를 주문으로 바꾸는 시점)에서 재고 확인과 상태 변경을 묶는 잠금 이름.
+// 잠금 이름은 DB 서버 전체에서 공유되므로 DB·테이블 이름을 넣는다. 오래된 MySQL은 연결당 잠금 하나만
+// 유지하므로 상품별로 여러 개를 잡지 않고 쇼핑몰 단위 하나만 쓴다.
+function shop_stock_lock_name()
+{
+    global $g5;
+
+    return 'g5_stock_'.md5((defined('G5_MYSQL_DB') ? G5_MYSQL_DB : '').'.'.$g5['g5_shop_cart_table']);
+}
+
+// 장바구니에서 선택한 상품 수량을 지금 재고와 다시 비교한다. 부족한 항목의 안내 문구를 돌려준다(없으면 빈 문자열).
+function shop_cart_stock_shortage($cart_id)
+{
+    global $g5;
+
+    $cart_id = preg_replace('/[^0-9]/', '', (string) $cart_id);
+    $sql = " select it_id, io_id, io_type, MAX(ct_option) as ct_option, SUM(ct_qty) as qty
+               from {$g5['g5_shop_cart_table']}
+              where od_id = '$cart_id'
+                and ct_select = '1'
+              group by it_id, io_id, io_type ";
+    $result = sql_query($sql);
+
+    $error = '';
+    while ($row = sql_fetch_array($result)) {
+        $it_id = sql_escape_string($row['it_id']);
+        if ($row['io_id'] !== '') {
+            $stock = (int) get_option_stock_qty($it_id, sql_escape_string($row['io_id']), (int) $row['io_type']);
+        } else {
+            $stock = (int) get_it_stock_qty($it_id);
+        }
+
+        if ((int) $row['qty'] > $stock) {
+            $error .= $row['ct_option'].' 의 재고수량이 부족합니다. 현재고수량 : '.max(0, $stock)." 개\\n\\n";
+        }
+    }
+
+    return $error;
+}
+
 // 상품의 재고 (창고재고수량 - 주문대기수량)
 function get_it_stock_qty($it_id)
 {

@@ -775,14 +775,45 @@ if ($is_member) {
     $sql_mb_id = " , mb_id = '{$member['mb_id']}' ";
 }
 
-$sql = "update {$g5['g5_shop_cart_table']}
-           set od_id = '$od_id',
-               ct_status = '$cart_status'
-               $sql_card_point
-               $sql_mb_id
-         where od_id = '$tmp_cart_id'
-           and ct_select = '1' ";
-$result = sql_query($sql, false);
+// 장바구니 상태를 주문으로 바꾸는 시점이 재고 차감 시점이다. 처음 재고 확인 뒤 결제·주문 저장 사이에
+// 다른 주문이 같은 재고를 가져갔을 수 있으므로, 잠금 안에서 재고를 다시 확인하고 상태를 바꾼다.
+$stock_lock_name = shop_stock_lock_name();
+$stock_locked = g5_get_named_lock($stock_lock_name, 10);
+if (!$stock_locked) {
+    $stock_error = "주문이 몰려 재고를 확인하지 못했습니다. 잠시 후 다시 주문해 주십시오.\\n\\n";
+} else {
+    $stock_error = shop_cart_stock_shortage($tmp_cart_id);
+}
+
+$result = false;
+if ($stock_error === '') {
+    $sql = "update {$g5['g5_shop_cart_table']}
+               set od_id = '$od_id',
+                   ct_status = '$cart_status'
+                   $sql_card_point
+                   $sql_mb_id
+             where od_id = '$tmp_cart_id'
+               and ct_select = '1' ";
+    $result = sql_query($sql, false);
+}
+
+if ($stock_locked) {
+    g5_release_named_lock($stock_lock_name);
+}
+
+// 재고 부족: 결제 취소 후 주문을 지우고 장바구니로 돌려보낸다.
+if ($stock_error !== '') {
+    $cancel_msg = '재고 부족으로 주문 취소';
+    if($tno) {
+        include G5_SHOP_PATH.'/cancel_pg.inc.php';
+        $stock_error .= strtoupper($od_pg)."를 이용한 전자결제(신용카드, 계좌이체, 가상계좌 등)는 자동 취소되었습니다.\\n\\n";
+    }
+
+    sql_query(" delete from {$g5['g5_shop_order_table']} where od_id = '$od_id' ");
+
+    if(function_exists('add_order_post_log')) add_order_post_log($cancel_msg.': '.$stock_error);
+    alert($stock_error."다른 고객님께서 {$od_name}님 보다 먼저 주문하신 경우입니다. 불편을 끼쳐 죄송합니다.", G5_SHOP_URL.'/cart.php');
+}
 
 // 주문정보 입력 오류시 결제 취소
 if(!$result) {
