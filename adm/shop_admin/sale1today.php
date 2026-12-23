@@ -64,10 +64,11 @@ $result = sql_query($sql);
     <?php
     for ($i=0; $row=sql_fetch_array($result); $i++)
     {
+        // 주문자 이름·아이디는 검색어로 URL 인코딩하고 href 속성 값으로 인코딩해 넣는다.
         if ($row['mb_id'] == '') { // 비회원일 경우는 주문자로 링크
-            $href = '<a href="./orderlist.php?sel_field=od_name&amp;search='.$row['od_name'].'">';
+            $href = '<a href="'.htmlspecialchars('./orderlist.php?sel_field=od_name&search='.urlencode($row['od_name']), ENT_QUOTES, 'UTF-8').'">';
         } else { // 회원일 경우는 회원아이디로 링크
-            $href = '<a href="./orderlist.php?sel_field=mb_id&amp;search='.$row['mb_id'].'">';
+            $href = '<a href="'.htmlspecialchars('./orderlist.php?sel_field=mb_id&search='.urlencode($row['mb_id']), ENT_QUOTES, 'UTF-8').'">';
         }
 
         $receipt_bank = $receipt_card = $receipt_vbank = $receipt_iche = $receipt_easy = $receipt_hp = 0;
