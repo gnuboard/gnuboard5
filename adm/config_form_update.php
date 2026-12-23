@@ -172,9 +172,7 @@ $check_keys = array(
     'cf_icode_id' => 'char',
     'cf_icode_pw' => 'char',
     'cf_icode_server_ip' => 'char',
-    'cf_captcha' => 'char',
-    'cf_syndi_token' => '',
-    'cf_syndi_except' => ''
+    'cf_captcha' => 'char'
 );
 
 for ($i = 1; $i <= 10; $i++) {
@@ -272,8 +270,6 @@ $sql = " update {$g5['config_table']}
                 cf_intercept_ip = '" . trim($_POST['cf_intercept_ip']) . "',
                 cf_analytics = '{$_POST['cf_analytics']}',
                 cf_add_meta = '{$_POST['cf_add_meta']}',
-                cf_syndi_token = '{$_POST['cf_syndi_token']}',
-                cf_syndi_except = '{$_POST['cf_syndi_except']}',
                 cf_bbs_rewrite = '{$_POST['cf_bbs_rewrite']}',
                 cf_member_skin = '{$_POST['cf_member_skin']}',
                 cf_use_homepage = '{$_POST['cf_use_homepage']}',
