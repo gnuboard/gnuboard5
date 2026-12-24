@@ -26,31 +26,22 @@ function shop_order_state_lock($kind, $id)
     shop_order_state_check_locks();
     if (isset($r['locks'][$key])) return;
     // MySQL 5.0은 연결당 이름 잠금 하나만 유지한다. 업무/포인트 연결과도 분리한다.
-    $mysqli = function_exists('mysqli_connect') && G5_MYSQLI_USE;
+    if (!function_exists('mysqli_connect')) shop_order_access_fail();
     $host = G5_MYSQL_HOST;
     if (substr($host, 0, 2) === 'p:') $host = substr($host, 2);
-    if ($mysqli) {
-        try { $link = @mysqli_connect($host, G5_MYSQL_USER, G5_MYSQL_PASSWORD, G5_MYSQL_DB); }
-        catch (Exception $e) { $link = false; }
-    } else {
-        $link = @mysql_connect($host, G5_MYSQL_USER, G5_MYSQL_PASSWORD, true);
-    }
+    try { $link = @mysqli_connect($host, G5_MYSQL_USER, G5_MYSQL_PASSWORD, G5_MYSQL_DB); }
+    catch (Exception $e) { $link = false; }
     if (!$link) shop_order_access_fail();
-    $lock = array('link'=>$link, 'mysqli'=>$mysqli);
+    $lock = array('link'=>$link);
     // 실패나 예외에서도 이 연결만 닫아 획득 중인 잠금까지 해제한다.
     if (empty($r['shutdown_registered'])) {
         register_shutdown_function('shop_order_state_unlock_all');
         $r['shutdown_registered'] = true;
     }
     $r['locks'][$key] = $lock;
-    if ($mysqli) {
-        try { $result = @mysqli_query($link, "SELECT GET_LOCK('$key', 3) AS acquired"); }
-        catch (Exception $e) { $result = false; }
-        $row = $result ? mysqli_fetch_assoc($result) : false;
-    } else {
-        $result = @mysql_query("SELECT GET_LOCK('$key', 3) AS acquired", $link);
-        $row = $result ? mysql_fetch_assoc($result) : false;
-    }
+    try { $result = @mysqli_query($link, "SELECT GET_LOCK('$key', 3) AS acquired"); }
+    catch (Exception $e) { $result = false; }
+    $row = $result ? mysqli_fetch_assoc($result) : false;
     if (!$row || (int)$row['acquired'] !== 1) {
         shop_order_state_unlock($kind, $id);
         shop_order_access_fail();
@@ -63,14 +54,9 @@ function shop_order_state_check_locks()
     $r =& shop_order_runtime();
     foreach ($r['locks'] as $key=>$lock) {
         $sql = "SELECT IS_USED_LOCK('$key') = CONNECTION_ID() AS owned";
-        if ($lock['mysqli']) {
-            try { $result = @mysqli_query($lock['link'], $sql); }
-            catch (Exception $e) { $result = false; }
-            $row = $result ? mysqli_fetch_assoc($result) : false;
-        } else {
-            $result = @mysql_query($sql, $lock['link']);
-            $row = $result ? mysql_fetch_assoc($result) : false;
-        }
+        try { $result = @mysqli_query($lock['link'], $sql); }
+        catch (Exception $e) { $result = false; }
+        $row = $result ? mysqli_fetch_assoc($result) : false;
         if (!$row || (int)$row['owned'] !== 1) shop_order_access_fail();
     }
 }
@@ -83,16 +69,14 @@ function shop_order_state_unlock($kind, $id)
     $lock = $r['locks'][$key];
     unset($r['locks'][$key]);
     // 비영속 연결 종료 자체가 해당 연결의 잠금을 해제한다.
-    if ($lock['mysqli']) mysqli_close($lock['link']);
-    else mysql_close($lock['link']);
+    mysqli_close($lock['link']);
 }
 
 function shop_order_state_unlock_all()
 {
     $r =& shop_order_runtime();
     foreach ($r['locks'] as $lock) {
-        if ($lock['mysqli']) mysqli_close($lock['link']);
-        else mysql_close($lock['link']);
+        mysqli_close($lock['link']);
     }
     $r['locks'] = array();
 }

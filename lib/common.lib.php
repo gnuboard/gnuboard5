@@ -2051,19 +2051,17 @@ function sql_connect($host, $user, $pass, $db=G5_MYSQL_DB)
 {
     global $g5;
 
-    if(function_exists('mysqli_connect') && G5_MYSQLI_USE) {
-        mysqli_report(MYSQLI_REPORT_OFF);
-        $link = @mysqli_connect($host, $user, $pass, $db) or die('MySQL Host, User, Password, DB 정보에 오류가 있습니다.');
+    // G5_MYSQLI_USE 상수는 호환을 위해 선언만 남아 있으며, 값과 관계없이 mysqli를 사용한다.
+    if (!function_exists('mysqli_connect')) {
+        die('PHP mysqli 확장이 설치되어 있지 않아 DB에 연결할 수 없습니다.');
+    }
 
-        // 연결 오류 발생 시 스크립트 종료
-        if (mysqli_connect_errno()) {
-            die('Connect Error: '.mysqli_connect_error());
-        }
-    } else {
-        if (!function_exists('mysql_connect')) {
-            die('MySQL이 설치되지 않아 mysql_connect 함수를 사용할 수 없습니다.');
-        }
-        $link = mysql_connect($host, $user, $pass) or die('MySQL Host, User, Password 정보에 오류가 있습니다.');
+    mysqli_report(MYSQLI_REPORT_OFF);
+    $link = @mysqli_connect($host, $user, $pass, $db) or die('MySQL Host, User, Password, DB 정보에 오류가 있습니다.');
+
+    // 연결 오류 발생 시 스크립트 종료
+    if (mysqli_connect_errno()) {
+        die('Connect Error: '.mysqli_connect_error());
     }
 
     return $link;
@@ -2075,10 +2073,7 @@ function sql_select_db($db, $connect)
 {
     global $g5;
 
-    if(function_exists('mysqli_select_db') && G5_MYSQLI_USE)
-        return @mysqli_select_db($connect, $db);
-    else
-        return @mysql_select_db($db, $connect);
+    return @mysqli_select_db($connect, $db);
 }
 
 
@@ -2089,10 +2084,7 @@ function sql_set_charset($charset, $link=null)
     if(!$link)
         $link = $g5['connect_db'];
 
-    if(function_exists('mysqli_set_charset') && G5_MYSQLI_USE)
-        mysqli_set_charset($link, $charset);
-    else
-        mysql_query(" set names {$charset} ", $link);
+    mysqli_set_charset($link, $charset);
 }
 
 function sql_data_seek($result, $offset=0)
@@ -2100,10 +2092,7 @@ function sql_data_seek($result, $offset=0)
     if ($result instanceof G5_sql_rows) return $result->seek($offset);
     if ( ! $result ) return;
 
-    if(function_exists('mysqli_set_charset') && G5_MYSQLI_USE)
-        mysqli_data_seek($result, $offset);
-    else
-        mysql_data_seek($result, $offset);
+    mysqli_data_seek($result, $offset);
 }
 
 // mysqli_query 와 mysqli_error 를 한꺼번에 처리
@@ -2128,52 +2117,30 @@ function sql_query($sql, $error=G5_DISPLAY_SQL_ERROR, $link=null)
     
     $start_time = ($is_debug || G5_COLLECT_QUERY) ? get_microtime() : 0;
 
-    if(function_exists('mysqli_query') && G5_MYSQLI_USE) {
-        if ($error) {
-            $result = @mysqli_query($link, $sql);
-            if (!$result) {
-                $err_no   = mysqli_errno($link);
-                $err_msg  = mysqli_error($link);
-                $err_file = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
+    if ($error) {
+        $result = @mysqli_query($link, $sql);
+        if (!$result) {
+            $err_no   = mysqli_errno($link);
+            $err_msg  = mysqli_error($link);
+            $err_file = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
 
-                // 서버 로그에는 항상 상세 기록 (운영자가 추적 가능하도록)
-                @error_log("[g5 sql_query] {$err_no}: {$err_msg} | SQL: {$sql} | file: {$err_file}");
+            // 서버 로그에는 항상 상세 기록 (운영자가 추적 가능하도록)
+            @error_log("[g5 sql_query] {$err_no}: {$err_msg} | SQL: {$sql} | file: {$err_file}");
 
-                if ($is_debug) {
-                    // 디버그 모드: 상세 표시 (XSS 방지를 위해 escape)
-                    die("<p>" . htmlspecialchars($sql, ENT_QUOTES, 'UTF-8')
-                        . "<p>" . (int)$err_no . " : " . htmlspecialchars($err_msg, ENT_QUOTES, 'UTF-8')
-                        . "<p>error file : " . htmlspecialchars($err_file, ENT_QUOTES, 'UTF-8'));
-                }
-                // 운영 환경: 일반 메시지로만 처리하여 DB 구조/경로 정보 노출 방지
-                die('데이터베이스 처리 중 오류가 발생했습니다.');
+            if ($is_debug) {
+                // 디버그 모드: 상세 표시 (XSS 방지를 위해 escape)
+                die("<p>" . htmlspecialchars($sql, ENT_QUOTES, 'UTF-8')
+                    . "<p>" . (int)$err_no . " : " . htmlspecialchars($err_msg, ENT_QUOTES, 'UTF-8')
+                    . "<p>error file : " . htmlspecialchars($err_file, ENT_QUOTES, 'UTF-8'));
             }
-        } else {
-            try {
-                $result = @mysqli_query($link, $sql);
-            } catch (Exception $e) {
-                $result = null;
-            }
+            // 운영 환경: 일반 메시지로만 처리하여 DB 구조/경로 정보 노출 방지
+            die('데이터베이스 처리 중 오류가 발생했습니다.');
         }
     } else {
-        if ($error) {
-            $result = @mysql_query($sql, $link);
-            if (!$result) {
-                $err_no   = mysql_errno();
-                $err_msg  = mysql_error();
-                $err_file = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
-
-                @error_log("[g5 sql_query] {$err_no}: {$err_msg} | SQL: {$sql} | file: {$err_file}");
-
-                if ($is_debug) {
-                    die("<p>" . htmlspecialchars($sql, ENT_QUOTES, 'UTF-8')
-                        . "<p>" . (int)$err_no . " : " . htmlspecialchars($err_msg, ENT_QUOTES, 'UTF-8')
-                        . "<p>error file : " . htmlspecialchars($err_file, ENT_QUOTES, 'UTF-8'));
-                }
-                die('데이터베이스 처리 중 오류가 발생했습니다.');
-            }
-        } else {
-            $result = @mysql_query($sql, $link);
+        try {
+            $result = @mysqli_query($link, $sql);
+        } catch (Exception $e) {
+            $result = null;
         }
     }
 
@@ -2182,17 +2149,10 @@ function sql_query($sql, $error=G5_DISPLAY_SQL_ERROR, $link=null)
     $error = null;
     $source = array();
     if ($is_debug || G5_COLLECT_QUERY) {
-        if(function_exists('mysqli_error') && G5_MYSQLI_USE) {
-            $error = array(
-                'error_code' => mysqli_errno($link),
-                'error_message' => mysqli_error($link),
-            );
-        } else {
-            $error = array(
-                'error_code' => mysql_errno($link),
-                'error_message' => mysql_error($link),
-            );
-        }
+        $error = array(
+            'error_code' => mysqli_errno($link),
+            'error_message' => mysqli_error($link),
+        );
 
         $stack = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
         $found = false;
@@ -2265,14 +2225,11 @@ function sql_fetch_array($result)
     if ($result instanceof G5_sql_rows) return $result->fetch();
     if( ! $result) return array();
 
-    if(function_exists('mysqli_fetch_assoc') && G5_MYSQLI_USE)
-        try {
-            $row = @mysqli_fetch_assoc($result);
-        } catch (Exception $e) {
-            $row = null;
-        }
-    else
-        $row = @mysql_fetch_assoc($result);
+    try {
+        $row = @mysqli_fetch_assoc($result);
+    } catch (Exception $e) {
+        $row = null;
+    }
 
     return $row;
 }
@@ -2284,12 +2241,13 @@ function sql_fetch_array($result)
 function sql_free_result($result)
 {
     if ($result instanceof G5_sql_rows) return $result->free();
-    if(!is_resource($result)) return;
+    if ( ! ($result instanceof mysqli_result)) return;
 
-    if(function_exists('mysqli_free_result') && G5_MYSQLI_USE)
-        return mysqli_free_result($result);
-    else
-        return mysql_free_result($result);
+    try {
+        @mysqli_free_result($result);
+    } catch (Throwable $e) {
+        // 이미 해제한 결과를 다시 넘겨도 PHP 8에서 중단되지 않게 한다.
+    }
 }
 
 
@@ -2321,20 +2279,14 @@ function sql_insert_id($link=null)
     if(!$link)
         $link = $g5['connect_db'];
 
-    if(function_exists('mysqli_insert_id') && G5_MYSQLI_USE)
-        return mysqli_insert_id($link);
-    else
-        return mysql_insert_id($link);
+    return mysqli_insert_id($link);
 }
 
 
 function sql_num_rows($result)
 {
     if ($result instanceof G5_sql_rows) return $result->count();
-    if(function_exists('mysqli_num_rows') && G5_MYSQLI_USE)
-        return mysqli_num_rows($result);
-    else
-        return mysql_num_rows($result);
+    return mysqli_num_rows($result);
 }
 
 
@@ -2350,18 +2302,8 @@ function sql_field_names($table, $link=null)
     $sql = " select * from `$table` limit 1 ";
     $result = sql_query($sql, $link);
 
-    if(function_exists('mysqli_fetch_field') && G5_MYSQLI_USE) {
-        while($field = mysqli_fetch_field($result)) {
-            $columns[] = $field->name;
-        }
-    } else {
-        $i = 0;
-        $cnt = mysql_num_fields($result);
-        while($i < $cnt) {
-            $field = mysql_fetch_field($result, $i);
-            $columns[] = $field->name;
-            $i++;
-        }
+    while($field = mysqli_fetch_field($result)) {
+        $columns[] = $field->name;
     }
 
     return $columns;
@@ -2375,11 +2317,7 @@ function sql_error_info($link=null)
     if(!$link)
         $link = $g5['connect_db'];
 
-    if(function_exists('mysqli_error') && G5_MYSQLI_USE) {
-        return mysqli_errno($link) . ' : ' . mysqli_error($link);
-    } else {
-        return mysql_errno($link) . ' : ' . mysql_error($link);
-    }
+    return mysqli_errno($link) . ' : ' . mysqli_error($link);
 }
 
 
@@ -3287,11 +3225,7 @@ function sql_real_escape_string($str, $link=null)
     if(!$link)
         $link = $g5['connect_db'];
     
-    if(function_exists('mysqli_connect') && G5_MYSQLI_USE) {
-        return mysqli_real_escape_string($link, $str);
-    }
-
-    return mysql_real_escape_string($str, $link);
+    return mysqli_real_escape_string($link, $str);
 }
 
 function escape_trim($field)
@@ -5139,11 +5073,7 @@ function get_sql_affected_rows($link=null)
         $link = $g5['connect_db'];
     }
 
-    if (function_exists('mysqli_affected_rows') && G5_MYSQLI_USE) {
-        return @mysqli_affected_rows($link);
-    } else {
-        return @mysql_affected_rows($link);
-    }
+    return @mysqli_affected_rows($link);
 }
 
 // 비회원의 기존 비밀번호 확인 이력을 게시판과 게시물에 결합한다.

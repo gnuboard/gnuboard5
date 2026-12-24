@@ -26,38 +26,27 @@ function g5_abuse_rate_connection()
 {
     static $connection = null;
     if ($connection !== null) return $connection;
-    $mysqli = function_exists('mysqli_connect') && G5_MYSQLI_USE;
+    if (!function_exists('mysqli_connect')) return $connection = false;
     $host = G5_MYSQL_HOST;
     if (substr($host, 0, 2) === 'p:') $host = substr($host, 2);
     try {
-        if ($mysqli) {
-            $link = mysqli_init();
-            mysqli_options($link, MYSQLI_OPT_CONNECT_TIMEOUT, 3);
-            mysqli_options($link, MYSQLI_SET_CHARSET_NAME, 'utf8');
-            if (!@mysqli_real_connect($link, $host, G5_MYSQL_USER, G5_MYSQL_PASSWORD, G5_MYSQL_DB)) {
-                g5_abuse_rate_connect_errno(mysqli_connect_errno());
-                $link = false;
-            }
-        } else {
-            $link = @mysql_connect($host, G5_MYSQL_USER, G5_MYSQL_PASSWORD, true);
-            if (!$link) g5_abuse_rate_connect_errno(mysql_errno());
-            if ($link && !@mysql_select_db(G5_MYSQL_DB, $link)) {
-                g5_abuse_rate_connect_errno(mysql_errno($link));
-                mysql_close($link);
-                $link = false;
-            }
+        $link = mysqli_init();
+        mysqli_options($link, MYSQLI_OPT_CONNECT_TIMEOUT, 3);
+        mysqli_options($link, MYSQLI_SET_CHARSET_NAME, 'utf8');
+        if (!@mysqli_real_connect($link, $host, G5_MYSQL_USER, G5_MYSQL_PASSWORD, G5_MYSQL_DB)) {
+            g5_abuse_rate_connect_errno(mysqli_connect_errno());
+            $link = false;
         }
     } catch (Exception $e) {
         g5_abuse_rate_connect_errno($e->getCode());
         $link = false;
     }
-    $connection = $link ? array('link'=>$link, 'mysqli'=>$mysqli) : false;
+    $connection = $link ? array('link'=>$link) : false;
     if ($connection) {
         // 구버전 MySQL에서 지원하지 않는 세션 변수는 강제하지 않는다.
         if (!g5_abuse_rate_query($connection, 'SET SESSION innodb_lock_wait_timeout = 2, SESSION lock_wait_timeout = 2')) {
             g5_abuse_rate_query($connection, 'SET SESSION innodb_lock_wait_timeout = 2');
         }
-        if (!$mysqli) mysql_set_charset('utf8', $link);
     }
     return $connection;
 }
@@ -65,7 +54,7 @@ function g5_abuse_rate_connection()
 function g5_abuse_rate_query($connection, $sql)
 {
     try {
-        return $connection['mysqli'] ? @mysqli_query($connection['link'], $sql) : @mysql_query($sql, $connection['link']);
+        return @mysqli_query($connection['link'], $sql);
     } catch (Exception $e) {
         return false;
     }
@@ -73,12 +62,12 @@ function g5_abuse_rate_query($connection, $sql)
 
 function g5_abuse_rate_row($connection, $result)
 {
-    return $connection['mysqli'] ? mysqli_fetch_assoc($result) : mysql_fetch_assoc($result);
+    return mysqli_fetch_assoc($result);
 }
 
 function g5_abuse_rate_errno($connection)
 {
-    return $connection['mysqli'] ? mysqli_errno($connection['link']) : mysql_errno($connection['link']);
+    return mysqli_errno($connection['link']);
 }
 
 // 관리자 화면과 실제 처리에서 같은 필수 구조를 검증한다. DDL이나 시험용 쓰기는 하지 않는다.
@@ -261,7 +250,7 @@ function g5_abuse_rate_storage_messages($state)
 
 function g5_abuse_rate_affected_rows($connection)
 {
-    return $connection['mysqli'] ? mysqli_affected_rows($connection['link']) : mysql_affected_rows($connection['link']);
+    return mysqli_affected_rows($connection['link']);
 }
 
 // DB와 테이블마다 다른 이름 잠금을 쓴다. 이름은 64자를 넘지 않는다.
@@ -484,7 +473,7 @@ function g5_password_lost_compare_update($member_no, $expected, $replacement, $p
     $values = array($expected, $replacement);
     if ($password !== null) $values[] = $password;
     foreach ($values as $i=>$value) {
-        $values[$i] = $connection['mysqli'] ? mysqli_real_escape_string($connection['link'], $value) : mysql_real_escape_string($value, $connection['link']);
+        $values[$i] = mysqli_real_escape_string($connection['link'], $value);
     }
     $member_no = (int)$member_no;
     $set_password = $password === null ? '' : ", mb_password = '{$values[2]}'";

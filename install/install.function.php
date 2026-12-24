@@ -73,28 +73,17 @@ if( ! function_exists('install_html_escape') ){
 
 if( ! function_exists('install_db_error') ){
     function install_db_error($link=null) {
-        if (function_exists('mysqli_connect') && G5_MYSQLI_USE) {
-            if ($link) {
-                return mysqli_errno($link).' : '.mysqli_error($link);
-            }
-            return mysqli_connect_errno().' : '.mysqli_connect_error();
+        if ($link) {
+            return mysqli_errno($link).' : '.mysqli_error($link);
         }
 
-        if (function_exists('mysql_error')) {
-            return $link ? mysql_errno($link).' : '.mysql_error($link) : mysql_errno().' : '.mysql_error();
-        }
-
-        return '';
+        return mysqli_connect_errno().' : '.mysqli_connect_error();
     }
 }
 
 if( ! function_exists('install_db_query') ){
     function install_db_query($sql, $link) {
-        if (function_exists('mysqli_query') && G5_MYSQLI_USE) {
-            return @mysqli_query($link, $sql);
-        }
-
-        return @mysql_query($sql, $link);
+        return @mysqli_query($link, $sql);
     }
 }
 
@@ -104,11 +93,7 @@ if( ! function_exists('install_db_fetch_row') ){
             return false;
         }
 
-        if (function_exists('mysqli_fetch_row') && G5_MYSQLI_USE) {
-            return mysqli_fetch_row($result);
-        }
-
-        return mysql_fetch_row($result);
+        return mysqli_fetch_row($result);
     }
 }
 
@@ -118,11 +103,7 @@ if( ! function_exists('install_db_num_rows') ){
             return 0;
         }
 
-        if (function_exists('mysqli_num_rows') && G5_MYSQLI_USE) {
-            return mysqli_num_rows($result);
-        }
-
-        return mysql_num_rows($result);
+        return mysqli_num_rows($result);
     }
 }
 
@@ -130,42 +111,21 @@ if( ! function_exists('install_db_connect') ){
     function install_db_connect($host, $user, $pass, $db) {
         $result = array('link'=>false, 'error'=>'', 'message'=>'');
 
-        if (function_exists('mysqli_connect') && G5_MYSQLI_USE) {
-            if (function_exists('mysqli_report')) {
-                mysqli_report(MYSQLI_REPORT_OFF);
-            }
-
-            $link = @mysqli_connect($host, $user, $pass);
-            if (!$link) {
-                $result['error'] = install_db_error();
-                $result['message'] = 'MySQL Host, User, Password 정보를 확인해 주십시오.';
-                return $result;
-            }
-
-            if (!@mysqli_select_db($link, $db)) {
-                $result['link'] = $link;
-                $result['error'] = install_db_error($link);
-                $result['message'] = 'MySQL DB 정보를 확인해 주십시오.';
-                return $result;
-            }
-
-            $result['link'] = $link;
+        if (!function_exists('mysqli_connect')) {
+            $result['message'] = 'PHP mysqli 확장이 설치되어 있지 않습니다.';
             return $result;
         }
 
-        if (!function_exists('mysql_connect')) {
-            $result['message'] = 'MySQL 확장(mysqli/mysql)이 설치되어 있지 않습니다.';
-            return $result;
-        }
+        mysqli_report(MYSQLI_REPORT_OFF);
 
-        $link = @mysql_connect($host, $user, $pass);
+        $link = @mysqli_connect($host, $user, $pass);
         if (!$link) {
             $result['error'] = install_db_error();
             $result['message'] = 'MySQL Host, User, Password 정보를 확인해 주십시오.';
             return $result;
         }
 
-        if (!@mysql_select_db($db, $link)) {
+        if (!@mysqli_select_db($link, $db)) {
             $result['link'] = $link;
             $result['error'] = install_db_error($link);
             $result['message'] = 'MySQL DB 정보를 확인해 주십시오.';
@@ -185,11 +145,7 @@ if( ! function_exists('install_sql_like_escape') ){
 
 if( ! function_exists('install_sql_escape') ){
     function install_sql_escape($str, $link) {
-        if (function_exists('mysqli_real_escape_string') && G5_MYSQLI_USE) {
-            return mysqli_real_escape_string($link, $str);
-        }
-
-        return mysql_real_escape_string($str, $link);
+        return mysqli_real_escape_string($link, $str);
     }
 }
 
