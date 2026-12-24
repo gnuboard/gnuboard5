@@ -4,9 +4,9 @@ if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
 $install_library_required_missing = false;
 $install_library_checks = array(
     array(
-        'name' => 'MySQL 확장',
+        'name' => 'mysqli',
         'required' => true,
-        'ok' => (function_exists('mysqli_connect') && G5_MYSQLI_USE) || function_exists('mysql_connect'),
+        'ok' => function_exists('mysqli_connect'),
         'message' => 'MySQL DB 연결에 필요합니다.'
     ),
     array(
