@@ -76,7 +76,7 @@ if ($w === 'd') {
 
     $msg = $provider_name.'에서 승인된 템플릿 '.count($remote['templates']).'개를 확인했습니다. 추가 '.$import['added'].'개, 변경 '.$import['updated'].'개.';
     if ($remote['skipped']) {
-        $msg .= '\n승인 전이거나 중단되었거나 지원하지 않는 버튼이 있는 템플릿 '.$remote['skipped'].'개는 가져오지 않았습니다.';
+        $msg .= '\n승인 전이거나 중단되었거나 지원하지 않는 형식·버튼이 있는 템플릿 '.$remote['skipped'].'개는 가져오지 않았습니다.';
     }
     if ($import['invalid']) {
         $msg .= '\n코드·본문·버튼 형식이 올바르지 않은 템플릿 '.$import['invalid'].'개는 가져오지 않았습니다.';

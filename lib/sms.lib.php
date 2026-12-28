@@ -6,11 +6,12 @@ if (!defined('_GNUBOARD_')) exit;
  *
  * 기본환경설정의 SMS 사용(cf_sms_use) 값에 따라 등록된 문자 업체의 발송 함수로 보낸다.
  * 업체 등록부(g5_sms_register_provider, g5_sms_provider 등)는 lib/common.lib.php에 있고,
- * 그누보드에 들어 있는 알리고(aligo)·비즈뿌리오(bizppurio)·아이코드(icode)의 업체 함수는 아래 세 파일에 있다.
+ * 그누보드에 들어 있는 알리고(aligo)·비즈뿌리오(bizppurio)·솔라피(solapi)·아이코드(icode)의 업체 함수는 아래 네 파일에 있다.
  */
 
 include_once(G5_LIB_PATH.'/aligo.lib.php');
 include_once(G5_LIB_PATH.'/bizppurio.lib.php');
+include_once(G5_LIB_PATH.'/solapi.lib.php');
 include_once(G5_LIB_PATH.'/icode.lib.php');
 
 // 카카오 알림톡(업체 공통 설정) 길이·개수 한도
@@ -499,7 +500,7 @@ function g5_alimtalk_replace($str, $vars)
  * @param string $event g5_alimtalk_events()의 키
  * @param array $vars 변수 이름 => 값
  * @param string $error
- * @return array|null g5_sms_send()의 alimtalk 옵션(senderkey, templatecode, name, message, title, button)
+ * @return array|null g5_sms_send()의 alimtalk 옵션(senderkey, templatecode, name, message, title, button, vars(템플릿에 쓰인 변수 이름 => 값))
  */
 function g5_alimtalk_build($event, $vars, &$error)
 {
@@ -555,6 +556,12 @@ function g5_alimtalk_build($event, $vars, &$error)
         }
     }
 
+    // 변수 값만 받는 업체(솔라피)용. 템플릿에 쓰인 변수만 넘긴다.
+    $used_vars = array();
+    foreach (g5_alimtalk_template_vars($template) as $name) {
+        $used_vars[$name] = isset($vars[$name]) ? (string) $vars[$name] : '';
+    }
+
     return array(
         'senderkey' => $config['cf_alimtalk_senderkey'],
         'templatecode' => $template['templatecode'],
@@ -562,6 +569,7 @@ function g5_alimtalk_build($event, $vars, &$error)
         'message' => $message,
         'title' => $title,
         'button' => $buttons,
+        'vars' => $used_vars,
     );
 }
 

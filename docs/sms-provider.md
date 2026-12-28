@@ -1,6 +1,6 @@
 # 문자 업체 추가(업체 등록 방식)
 
-그누보드의 문자·알림톡 발송은 등록된 문자 업체로 보냅니다. 알리고·비즈뿌리오·아이코드(문자 전용)가 기본으로 들어 있습니다. 다른 업체는 `extend/`에 업체 파일 하나를 두어 붙입니다. 공통 코드(발송 지점, 관리자 설정 화면, 설정 저장, 알림톡 설정)는 고치지 않습니다.
+그누보드의 문자·알림톡 발송은 등록된 문자 업체로 보냅니다. 알리고·비즈뿌리오·솔라피·아이코드(문자 전용)가 기본으로 들어 있습니다. 다른 업체는 `extend/`에 업체 파일 하나를 두어 붙입니다. 공통 코드(발송 지점, 관리자 설정 화면, 설정 저장, 알림톡 설정)는 고치지 않습니다.
 
 ## 붙이는 방법
 
@@ -56,7 +56,7 @@ function mycompany_sms_send($recv, $send, $message, $options)
 | `config_rows`, `config_sql` | | `fields` 대신 직접 만든 설정 화면 파일과 저장 SQL 조각 함수(알리고·비즈뿌리오·아이코드가 쓴다) |
 | `is_configured` | | 계정 설정 여부 함수 |
 | `success_code` | | 데모 사이트에서 접수로 기록할 성공 코드 |
-| `alimtalk` | | 알림톡을 보낼 수 있으면 `true`. 이때 발송 함수는 `$options['alimtalk']`(senderkey, templatecode, title, message, button, 대체 문자 정보)를 처리해야 한다 |
+| `alimtalk` | | 알림톡을 보낼 수 있으면 `true`. 이때 발송 함수는 `$options['alimtalk']`(senderkey, templatecode, title, message, button, vars, 대체 문자 정보)를 처리해야 한다 |
 | `button_types` | | 보낼 수 있는 알림톡 버튼 유형 배열(기본: 카카오 전체 유형) |
 | `booking_check` | | 예약 시각 검사 함수 `function($time)`. 오류 문구를 돌려주면 SMS 관리 예약 발송을 막는다 |
 | `remain` | | 쇼핑몰 현황의 SMS 잔여 문구 함수 |
@@ -69,4 +69,5 @@ function mycompany_sms_send($recv, $send, $message, $options)
 
 - 같은 키로 다시 등록하면 정의를 바꿉니다. 기본 업체의 동작을 바꿀 때도 `g5_sms_provider('aligo')`로 기본 정의를 받아 고친 뒤 다시 등록하면 됩니다.
 - 새 업체도 회원 이름·휴대폰번호를 처리하는 개인정보 처리위탁 수탁자입니다. 운영자는 개인정보처리방침의 처리위탁 항목에 업체를 적어야 합니다.
+- 솔라피는 `fields` 정의로 붙인 업체입니다. 알림톡까지 지원하는 업체를 만들 때 `lib/solapi.lib.php`를 예로 볼 수 있습니다.
 - 단위 검사 `tests/sms_provider_registry_test.php`가 가상 업체를 등록해 발송·설정 화면·설정 저장·예약·알림톡 동작을 확인합니다.
