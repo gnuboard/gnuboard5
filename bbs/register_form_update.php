@@ -171,7 +171,7 @@ if ($w == '' || $w == 'u') {
     if ($w=='') {
         if ($msg = exist_mb_id($mb_id))     alert($msg);
 
-        if (get_session('ss_check_mb_id') != $mb_id || get_session('ss_check_mb_nick') != $mb_nick || get_session('ss_check_mb_email') != $mb_email) {
+        if ((string)get_session('ss_check_mb_id') !== (string)$mb_id || (string)get_session('ss_check_mb_nick') !== (string)$mb_nick || (string)get_session('ss_check_mb_email') !== (string)$mb_email) {
             set_session('ss_check_mb_id', '');
             set_session('ss_check_mb_nick', '');
             set_session('ss_check_mb_email', '');
@@ -191,7 +191,7 @@ if ($w == '' || $w == 'u') {
                 alert("추천인이 존재하지 않습니다.");
         }
 
-        if (strtolower($mb_id) == strtolower($mb_recommend)) {
+        if ((string)strtolower($mb_id) === (string)strtolower($mb_recommend)) {
             alert('본인을 추천할 수 없습니다.');
         }
     } else {
@@ -408,7 +408,7 @@ if ($w == '') {
     if (!trim(get_session('ss_mb_id')))
         alert('로그인 되어 있지 않습니다.');
 
-    if (trim($_POST['mb_id']) != $mb_id)
+    if ((string)trim($_POST['mb_id']) !== (string)$mb_id)
         alert("로그인된 정보와 수정하려는 정보가 틀리므로 수정할 수 없습니다.\\n만약 올바르지 않은 방법을 사용하신다면 바로 중지하여 주십시오.");
 
     // 입력값 검증을 모두 통과했으므로 회원정보 수정 토큰을 소모한다. (KVE-2026-3252)

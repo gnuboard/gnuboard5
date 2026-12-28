@@ -113,18 +113,18 @@ if ($w == 'u') {
         ;
     else if ($is_admin == 'group') { // 그룹관리자
         $mb = get_member($wr['mb_id']);
-        if ($member['mb_id'] != $group['gr_admin']) // 자신이 관리하는 그룹인가?
+        if ((string)$member['mb_id'] !== (string)$group['gr_admin']) // 자신이 관리하는 그룹인가?
             alert('자신이 관리하는 그룹의 게시판이 아니므로 수정할 수 없습니다.', $return_url);
         else if ($member['mb_level'] < $mb['mb_level']) // 자신의 레벨이 크거나 같다면 통과
             alert('자신의 권한보다 높은 권한의 회원이 작성한 글은 수정할 수 없습니다.', $return_url);
     } else if ($is_admin == 'board') { // 게시판관리자이면
         $mb = get_member($wr['mb_id']);
-        if ($member['mb_id'] != $board['bo_admin']) // 자신이 관리하는 게시판인가?
+        if ((string)$member['mb_id'] !== (string)$board['bo_admin']) // 자신이 관리하는 게시판인가?
             alert('자신이 관리하는 게시판이 아니므로 수정할 수 없습니다.', $return_url);
         else if ($member['mb_level'] < $mb['mb_level']) // 자신의 레벨이 크거나 같다면 통과
             alert('자신의 권한보다 높은 권한의 회원이 작성한 글은 수정할 수 없습니다.', $return_url);
     } else if ($member['mb_id']) {
-        if ($member['mb_id'] != $wr['mb_id'])
+        if ((string)$member['mb_id'] !== (string)$wr['mb_id'])
             alert('자신의 글이 아니므로 수정할 수 없습니다.', $return_url);
     } else {
         if (!g5_has_write_edit_auth($bo_table, $wr))

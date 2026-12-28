@@ -59,7 +59,7 @@ var char_max = parseInt(<?php echo $comment_max ?>); // 최대
 	                    $sql = " select wr_id, wr_content, mb_id from $write_table where wr_id = '$c_id' and wr_is_comment = '1' ";
 	                    $cmt = sql_fetch($sql);
                         if (isset($cmt)) {
-                            if (!($is_admin || ($member['mb_id'] == $cmt['mb_id'] && $cmt['mb_id']))) {
+                            if (!($is_admin || ((string)$member['mb_id'] === (string)$cmt['mb_id'] && $cmt['mb_id']))) {
                                 $cmt['wr_content'] = '';
                             }
                             $c_wr_content = $cmt['wr_content'];

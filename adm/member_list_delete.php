@@ -17,7 +17,7 @@ for ($i = 0; $i < count($chk); $i++) {
 
     if (!$mb['mb_id']) {
         $msg .= "{$mb['mb_id']} : 회원자료가 존재하지 않습니다.\\n";
-    } elseif ($member['mb_id'] == $mb['mb_id']) {
+    } elseif ((string)$member['mb_id'] === (string)$mb['mb_id']) {
         $msg .= "{$mb['mb_id']} : 로그인 중인 관리자는 삭제 할 수 없습니다.\\n";
     } elseif (is_admin($mb['mb_id']) == "super") {
         $msg .= "{$mb['mb_id']} : 최고 관리자는 삭제할 수 없습니다.\\n";

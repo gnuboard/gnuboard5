@@ -10,7 +10,7 @@ if (!$is_member && $config['cf_formmail_is_member'])
 
 $mb_id = isset($mb_id) ? get_search_string($mb_id) : '';
 
-if ($is_member && !$member['mb_open'] && $is_admin != "super" && $member['mb_id'] != $mb_id)
+if ($is_member && !$member['mb_open'] && $is_admin != "super" && (string)$member['mb_id'] !== (string)$mb_id)
     alert_close('자신의 정보를 공개하지 않으면 다른분에게 메일을 보낼 수 없습니다.\\n\\n정보공개 설정은 회원정보수정에서 하실 수 있습니다.');
 
 // KVE-2026-3787: 수신 주소는 요청에서 받지 않는다. 회원은 DB에서 조회하고,

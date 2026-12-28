@@ -41,7 +41,7 @@ if ($stx) {
             // 그룹접근을 사용한다면
             if ($row2['gr_use_access']) {
                 // 그룹관리자가 있으며 현재 회원이 그룹관리자라면 통과
-                if ($row2['gr_admin'] && $row2['gr_admin'] == $member['mb_id']) {
+                if ($row2['gr_admin'] && (string)$row2['gr_admin'] === (string)$member['mb_id']) {
                     ;
                 } else {
                     $sql3 = " select count(*) as cnt from {$g5['group_member_table']} where gr_id = '{$row['gr_id']}' and mb_id = '{$member['mb_id']}' and mb_id <> '' ";

@@ -156,7 +156,7 @@ if(!empty($notice_array)) {
 
 // 관리자라면 CheckBox 보임
 $is_checkbox = false;
-if ($is_member && ($is_admin == 'super' || $group['gr_admin'] == $member['mb_id'] || $board['bo_admin'] == $member['mb_id']))
+if ($is_member && ($is_admin == 'super' || (string)$group['gr_admin'] === (string)$member['mb_id'] || (string)$board['bo_admin'] === (string)$member['mb_id']))
     $is_checkbox = true;
 
 // 정렬에 사용하는 QUERY_STRING

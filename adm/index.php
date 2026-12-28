@@ -290,7 +290,7 @@ if (!auth_check_menu($auth, '200200', 'r', true)) {
                     <?php
                     $row2 = array('mb_id'=>'');
                     for ($i = 0; $row = sql_fetch_array($result); $i++) {
-                        if (empty($row2) || $row2['mb_id'] != $row['mb_id']) {
+                        if (empty($row2) || (string)$row2['mb_id'] !== (string)$row['mb_id']) {
                             $sql2 = " SELECT mb_id, mb_name, mb_nick, mb_email, mb_homepage, mb_point from {$g5['member_table']} where mb_id = '{$row['mb_id']}' ";
                             $row2 = sql_fetch($sql2);
                         }
