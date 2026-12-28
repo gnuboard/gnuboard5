@@ -28,10 +28,10 @@
 | `G5_BROWSCAP_*` | 5.6.55 | 없음 | 사설 미러를 쓰는 사이트 |
 | `get_sql_search_allowed_fields` 훅 | 5.6.58 | 기본 항목 | 여분필드·이메일로 검색하는 스킨 |
 | `data/.htaccess` `nosniff` 헤더 | 5.6.61 | 새 설치에만 들어감 | 5.6.60 이하에서 업데이트한 Apache 사이트 |
-| `G5_ALIGO_TESTMODE`, `G5_ALIGO_TIMEOUT` | 다음 버전 | 실제 발송·10초 | 알리고로 발송하는 사이트에서 연동을 시험할 때 |
-| `G5_BIZPPURIO_API_URL`, `G5_BIZPPURIO_TIMEOUT` | 다음 버전 | 운영 서버·10초 | 비즈뿌리오 검수 서버로 시험하는 사이트 |
-| `G5_SOLAPI_TIMEOUT` | 다음 버전 | 10초 | 솔라피로 발송하는 사이트에서 대기 시간을 바꿀 때 |
-| `G5_ICODE_TIMEOUT` | 다음 버전 | 10초 | 아이코드로 발송하는 사이트에서 대기 시간을 바꿀 때 |
+| `G5_ALIGO_TESTMODE`, `G5_ALIGO_TIMEOUT` | 5.6.70 | 실제 발송·10초 | 알리고로 발송하는 사이트에서 연동을 시험할 때 |
+| `G5_BIZPPURIO_API_URL`, `G5_BIZPPURIO_TIMEOUT` | 5.6.70 | 운영 서버·10초 | 비즈뿌리오 검수 서버로 시험하는 사이트 |
+| `G5_SOLAPI_TIMEOUT` | 5.6.70 | 10초 | 솔라피로 발송하는 사이트에서 대기 시간을 바꿀 때 |
+| `G5_ICODE_TIMEOUT` | 5.6.70 | 10초 | 아이코드로 발송하는 사이트에서 대기 시간을 바꿀 때 |
 
 설정을 바꾼 뒤에는 PHP 코드 캐시(OPcache 등)를 사용하는 서버라면 캐시를 비우거나 PHP를 다시 시작해야 반영됩니다.
 
@@ -213,7 +213,7 @@ define('G5_TLS_CA_FILE', '/etc/ssl/certs/cacert.pem');
 
 파일이 없거나 읽을 수 없으면 이 설정은 무시됩니다.
 
-### 알리고 문자 API 시험 모드·대기 시간 (다음 버전)
+### 알리고 문자 API 시험 모드·대기 시간 (5.6.70)
 
 기본환경설정 > SMS에서 SMS 사용을 알리고로 선택한 사이트에서만 쓰입니다. 평소에는 설정할 필요가 없습니다.
 
@@ -222,7 +222,7 @@ define('G5_TLS_CA_FILE', '/etc/ssl/certs/cacert.pem');
 | `G5_ALIGO_TESTMODE` | `false` | `true`로 정의하면 알리고에 `testmode_yn=Y`(알림톡은 `testMode=Y`)로 요청합니다. 알리고가 요청을 검사·접수하지만 실제 발송과 과금은 하지 않습니다. 시험이 끝나면 반드시 지웁니다. |
 | `G5_ALIGO_TIMEOUT` | `10` | 발송·잔여 건수 조회 요청 한 번의 최대 대기 시간(초) |
 
-### 비즈뿌리오 문자 API 주소·대기 시간 (다음 버전)
+### 비즈뿌리오 문자 API 주소·대기 시간 (5.6.70)
 
 기본환경설정 > SMS에서 SMS 사용을 비즈뿌리오로 선택한 사이트에서만 쓰입니다. 운영 서버로 발송하는 사이트는 설정할 필요가 없습니다.
 
@@ -231,7 +231,7 @@ define('G5_TLS_CA_FILE', '/etc/ssl/certs/cacert.pem');
 | `G5_BIZPPURIO_API_URL` | `https://api.bizppurio.com` | 비즈뿌리오 API 주소. 검수(테스트) 계정으로 시험할 때만 `https://dev-api.bizppurio.com`으로 바꿉니다. |
 | `G5_BIZPPURIO_TIMEOUT` | `10` | 토큰 발급·발송 요청 한 번의 최대 대기 시간(초) |
 
-### 솔라피 문자 API 대기 시간 (다음 버전)
+### 솔라피 문자 API 대기 시간 (5.6.70)
 
 기본환경설정 > SMS에서 SMS 사용을 솔라피로 선택한 사이트에서만 쓰입니다. 일반 사이트는 설정할 필요가 없습니다.
 
@@ -239,7 +239,7 @@ define('G5_TLS_CA_FILE', '/etc/ssl/certs/cacert.pem');
 |---|---|---|
 | `G5_SOLAPI_TIMEOUT` | `10` | 발송·잔액·채널·템플릿 조회 요청 한 번의 최대 대기 시간(초) |
 
-### 아이코드 문자 발송 대기 시간 (다음 버전)
+### 아이코드 문자 발송 대기 시간 (5.6.70)
 
 기본환경설정 > SMS에서 SMS 사용을 아이코드로 선택한 사이트에서만 쓰입니다. 일반 사이트는 설정할 필요가 없습니다.
 
