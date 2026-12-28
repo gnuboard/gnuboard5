@@ -1213,11 +1213,11 @@ function is_admin($mb_id)
 
     $is_authority = '';
 
-    if ($config['cf_admin'] == $mb_id){
+    if ((string)$config['cf_admin'] === (string)$mb_id){
         $is_authority = 'super';
-    } else if (isset($group['gr_admin']) && ($group['gr_admin'] == $mb_id)){
+    } else if (isset($group['gr_admin']) && ((string)$group['gr_admin'] === (string)$mb_id)){
         $is_authority = 'group';
-    } else if (isset($board['bo_admin']) && ($board['bo_admin'] == $mb_id)){
+    } else if (isset($board['bo_admin']) && ((string)$board['bo_admin'] === (string)$mb_id)){
         $is_authority = 'board';
     }
 

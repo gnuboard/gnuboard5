@@ -46,7 +46,7 @@ if(is_file($skin_file)) {
                 if($write['qa_type'] == 0 && $write['qa_status'] == 1)
                     alert('답변이 등록된 문의글은 수정할 수 없습니다.');
 
-                if($write['mb_id'] != $member['mb_id'])
+                if((string)$write['mb_id'] !== (string)$member['mb_id'])
                     alert('게시글을 수정할 권한이 없습니다.\\n\\n올바른 방법으로 이용해 주십시오.', G5_URL);
             }
         }

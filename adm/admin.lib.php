@@ -244,7 +244,7 @@ function get_member_id_select($name, $level, $selected = "", $event = "")
     $str = '<select id="' . $name . '" name="' . $name . '" ' . $event . '><option value="">선택안함</option>';
     for ($i = 0; $row = sql_fetch_array($result); $i++) {
         $str .= '<option value="' . $row['mb_id'] . '"';
-        if ($row['mb_id'] == $selected) {
+        if ((string)$row['mb_id'] === (string)$selected) {
             $str .= ' selected';
         }
         $str .= '>' . $row['mb_id'] . '</option>';

@@ -16,7 +16,7 @@ if ($w == "d")
     $sql = " select mb_id from {$g5['g5_shop_wish_table']} where wi_id = '$wi_id' ";
     $row = sql_fetch($sql);
 
-    if($row['mb_id'] != $member['mb_id'])
+    if((string)$row['mb_id'] !== (string)$member['mb_id'])
         alert('위시리시트 상품을 삭제할 권한이 없습니다.');
 
     $sql = " delete from {$g5['g5_shop_wish_table']}

@@ -34,7 +34,7 @@ for ($i=$chk_count-1; $i>=0; $i--)
     else if ($is_admin == 'group') // 그룹관리자
     {
         $mb = get_member($write['mb_id']);
-        if ($member['mb_id'] == $group['gr_admin']) // 자신이 관리하는 그룹인가?
+        if ((string)$member['mb_id'] === (string)$group['gr_admin']) // 자신이 관리하는 그룹인가?
         {
             if ($member['mb_level'] >= $mb['mb_level']) // 자신의 레벨이 크거나 같다면 통과
                 ;
@@ -47,7 +47,7 @@ for ($i=$chk_count-1; $i>=0; $i--)
     else if ($is_admin == 'board') // 게시판관리자이면
     {
         $mb = get_member($write['mb_id']);
-        if ($member['mb_id'] == $board['bo_admin']) // 자신이 관리하는 게시판인가?
+        if ((string)$member['mb_id'] === (string)$board['bo_admin']) // 자신이 관리하는 게시판인가?
             if ($member['mb_level'] >= $mb['mb_level']) // 자신의 레벨이 크거나 같다면 통과
                 ;
             else
@@ -55,7 +55,7 @@ for ($i=$chk_count-1; $i>=0; $i--)
         else
             continue;
     }
-    else if ($member['mb_id'] && $member['mb_id'] == $write['mb_id']) // 자신의 글이라면
+    else if ($member['mb_id'] && (string)$member['mb_id'] === (string)$write['mb_id']) // 자신의 글이라면
     {
         ;
     }

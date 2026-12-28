@@ -72,7 +72,7 @@ if (!get_session($ss_name))
 {
     // 자신의 글이라면 통과
     // 관리자인 경우 통과
-    if (($write['mb_id'] && $write['mb_id'] == $member['mb_id']) || $is_admin)
+    if (($write['mb_id'] && (string)$write['mb_id'] === (string)$member['mb_id']) || $is_admin)
         ;
     else if ($board['bo_download_level'] >= 1) // 회원이상 다운로드가 가능하다면
     {

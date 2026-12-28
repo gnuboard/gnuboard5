@@ -10,7 +10,7 @@ $mb = isset($_POST['mb_id']) ? get_member($_POST['mb_id']) : array();
 
 if (!(isset($mb['mb_id']) && $mb['mb_id'])) {
     alert("회원자료가 존재하지 않습니다.");
-} elseif ($member['mb_id'] == $mb['mb_id']) {
+} elseif ((string)$member['mb_id'] === (string)$mb['mb_id']) {
     alert("로그인 중인 관리자는 삭제 할 수 없습니다.");
 } elseif (is_admin($mb['mb_id']) == "super") {
     alert("최고 관리자는 삭제할 수 없습니다.");

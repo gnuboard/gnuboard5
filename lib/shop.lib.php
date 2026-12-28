@@ -3166,6 +3166,36 @@ function shop_order_sms_rate_filter($messages, $customer_hp)
     return array();
 }
 
+// 재입고SMS 알림 신청의 빈도를 제한한다. 로그인 없이 임의 번호를 등록할 수 있으므로,
+// 여러 상품에 같은 번호를 등록해 관리자 발송 때 문자가 몰리는 것을 막는다.
+function shop_stocksms_rate_allow($hp)
+{
+    include_once(G5_LIB_PATH.'/abuse_rate.lib.php');
+
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+    $hp = preg_replace('/[^0-9]/', '', (string) $hp);
+
+    // 같은 접속(IP)에서 연속 10회, 이후 6분에 1회. 수신번호별로는 연속 5회, 이후 20분에 1회.
+    $limits = array(
+        'ip' => array('scope' => 'shop_stocksms_ip', 'identity' => $ip, 'interval' => 360, 'burst' => 10),
+        'hp' => array('scope' => 'shop_stocksms_hp', 'identity' => $hp, 'interval' => 1200, 'burst' => 5),
+    );
+    $limits = run_replace('shop_stocksms_rate_limits', $limits, $hp);
+
+    $use = array();
+    foreach (array('ip', 'hp') as $key) {
+        if (!empty($limits[$key]) && $limits[$key]['identity'] !== '') {
+            $use[] = $limits[$key];
+        }
+    }
+    if (!$use) {
+        return true;
+    }
+
+    // false: 한도 초과. 저장소 오류(null)로 정상 신청이 막히지 않도록 그대로 받는다.
+    return g5_abuse_rate_allow_many($use) !== false;
+}
+
 //==============================================================================
 // 쇼핑몰 라이브러리 모음 끝
 //==============================================================================;
