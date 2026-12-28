@@ -211,9 +211,9 @@ function member_export_build_where($params)
     if (!empty($params['ad_range_only']) && $params['ad_range_only'] === '1') {
         $range = isset($params['ad_range_type']) ? $params['ad_range_type'] : '';
 
-        // 공통: 마케팅 목적 수집·이용 동의
-        // 문자 업체는 개인정보 처리위탁이므로 제3자 제공 동의를 조건으로 두지 않는다.
-        $base_marketing = "mb_marketing_agree = 1";
+        // 공통: 마케팅 목적 수집·이용 동의 + (필요 시) 제3자 동의
+        $thirdparty_clause = $config['cf_sms_use'] !== '' ? " AND mb_thirdparty_agree = 1" : "";        
+        $base_marketing = "mb_marketing_agree = 1{$thirdparty_clause}";
 
         if ($range === 'all') {        
             // 마케팅 동의 + (이메일 OR SMS 동의)

@@ -41,6 +41,7 @@ if ($_FILES['mobile_logo_img']['name']) upload_file($_FILES['mobile_logo_img']['
 if ($_FILES['mobile_logo_img2']['name']) upload_file($_FILES['mobile_logo_img2']['tmp_name'], "mobile_logo_img2", G5_DATA_PATH."/common");
 
 $de_kcp_mid = isset($_POST['de_kcp_mid']) ? substr($_POST['de_kcp_mid'], 0, 3) : '';
+$cf_icode_server_port = isset($cf_icode_server_port) ? preg_replace('/[^0-9]/', '', $cf_icode_server_port) : '7295';
 
 $de_shop_skin = isset($_POST['de_shop_skin']) ? preg_replace(array('#\.+(\/|\\\)#', '#[\'\"]#'), array('', ''), $_POST['de_shop_skin']) : 'basic';
 $de_shop_mobile_skin = isset($_POST['de_shop_mobile_skin']) ? preg_replace(array('#\.+(\/|\\\)#', '#[\'\"]#'), array('', ''), $_POST['de_shop_mobile_skin']) : 'basic';
@@ -243,16 +244,17 @@ $check_sanitize_keys = array(
 'cf_sms_use',                   //SMS 사용
 'cf_sms_type',                  //SMS 전송유형
 'de_sms_hp',                    //관리자 휴대폰번호
+'cf_icode_id',                  //아이코드 회원아이디
+'cf_icode_pw',                  //아이코드 비밀번호
 'de_sms_use1',                  //SMS 회원가입시 고객님께 발송
 'de_sms_use2',                  //SMS 주문시 고객님께 발송
 'de_sms_use3',                  //SMS 주문시 주문시 관리자에게 발송
 'de_sms_use4',                  //SMS 입금확인시 고객님께 발송
 'de_sms_use5',                  //SMS 상품배송시 고객님께 발송
+'cf_icode_server_ip',           // 아이코드 ip
+'cf_icode_server_port',         // 아이코드 port
+'cf_icode_token_key',           // 아이코드 토큰키 (JSON버전)
 );
-
-// 문자 API 업체(알리고·비즈뿌리오) 계정 설정(컬럼이 없으면 저장하지 않는다). SMS 업체 값 검사가 아래 변수 추출보다 먼저 와야 한다.
-include_once(G5_LIB_PATH.'/sms.lib.php');
-$sms_api_sql = g5_sms_admin_config_sql(sql_fetch(" select * from {$g5['config_table']} limit 1 "));
 
 foreach( $check_sanitize_keys as $key ){
     if( in_array($key, array('de_bank_account')) ){
@@ -491,15 +493,19 @@ sql_query($sql);
 // 환경설정 > 포인트 사용
 sql_query(" update {$g5['config_table']} set cf_use_point = '{$cf_use_point}' ");
 
-// LG, 알리고·비즈뿌리오 설정
+// LG, 아이코드 설정
 $sql = " update {$g5['config_table']}
             set cf_sms_use              = '{$cf_sms_use}',
                 cf_sms_type             = '{$cf_sms_type}',
+                cf_icode_id             = '{$cf_icode_id}',
+                cf_icode_pw             = '{$cf_icode_pw}',
+                cf_icode_server_ip      = '{$_POST['cf_icode_server_ip']}',
+                cf_icode_server_port    = '{$_POST['cf_icode_server_port']}',
+                cf_icode_token_key      = '{$cf_icode_token_key}',
                 cf_lg_mid               = '{$cf_lg_mid}',
                 cf_lg_mert_key          = '{$cf_lg_mert_key}',
                 cf_toss_client_key      = '{$cf_toss_client_key}',
-                cf_toss_secret_key      = '{$cf_toss_secret_key}'
-                {$sms_api_sql} ";
+                cf_toss_secret_key      = '{$cf_toss_secret_key}' ";
 sql_query($sql);
 
 run_event('shop_admin_configformupdate');

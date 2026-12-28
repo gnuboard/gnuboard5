@@ -2,7 +2,7 @@
 // 실행: php tests/admin_credential_autocomplete.php
 // 관리자 화면의 비밀번호 입력란에 브라우저 저장 로그인 정보(관리자 본인 아이디·비밀번호)가 자동으로 채워져
 // 다른 설정과 함께 외부 서비스 계정이나 회원 비밀번호로 저장되지 않도록 autocomplete 지정을 검사하고,
-// 문자 업체 계정 값이 입력란에 이스케이프되어 출력되는지 검사한다.
+// 아이코드 계정 값이 입력란·충전 링크에 이스케이프되어 출력되는지 검사한다.
 if (PHP_SAPI !== 'cli') exit(1);
 $root = dirname(__DIR__);
 $checks = 0;
@@ -41,13 +41,13 @@ foreach ($it as $file) {
         check(strpos($tag, 'autocomplete="new-password"') !== false, $path.' '.$name.' 저장 로그인 정보 자동 입력 방지(new-password)');
     }
 }
-check($found >= 4, '관리자 비밀번호 입력란 탐색('.$found.'개)');
+check($found >= 5, '관리자 비밀번호 입력란 탐색('.$found.'개)');
 
 // 2. 비밀번호 앞의 아이디 입력란에도 관리자 아이디가 채워지지 않도록 한다.
 $id_fields = array(
-    'adm/aligo_config_rows.inc.php' => 'cf_aligo_user_id',
-    'adm/bizppurio_config_rows.inc.php' => 'cf_bizppurio_account',
-    'adm/icode_config_rows.inc.php' => 'cf_icode_id',
+    'adm/config_form.php' => 'cf_icode_id',
+    'adm/shop_admin/configform.php' => 'cf_icode_id',
+    'adm/sms_admin/config.php' => 'cf_icode_id',
     'adm/member_form.php' => 'mb_id',
 );
 foreach ($id_fields as $path => $name) {
@@ -55,26 +55,16 @@ foreach ($id_fields as $path => $name) {
     check($tag !== '' && strpos($tag, 'autocomplete="off"') !== false, $path.' '.$name.' 자동완성 끔');
 }
 
-// 3. 문자 업체 설정값은 따옴표 등이 그대로 저장될 수 있으므로 입력란에 이스케이프해 출력한다.
-foreach (array('adm/config_form.php', 'adm/shop_admin/configform.php', 'adm/sms_admin/config.php', 'adm/sms_provider_rows.inc.php', 'adm/aligo_config_rows.inc.php', 'adm/bizppurio_config_rows.inc.php', 'adm/icode_config_rows.inc.php') as $path) {
-    $body = file_get_contents($root.'/'.$path);
-    check(!preg_match('/echo\s+\$config\[\'cf_(icode_[a-z_]+|aligo_[a-z_]+|bizppurio_[a-z_]+|sms_use)\'\]/', $body), $path.' 문자 업체 설정값 원문 출력 없음');
-}
-foreach (array('adm/aligo_config_rows.inc.php' => 'cf_aligo_user_id', 'adm/bizppurio_config_rows.inc.php' => 'cf_bizppurio_account', 'adm/icode_config_rows.inc.php' => 'cf_icode_id') as $path => $name) {
-    $tag = input_tag(file_get_contents($root.'/'.$path), $name);
-    check(strpos($tag, 'get_sanitize_input(') !== false, $path.' '.$name.' 입력란 값 이스케이프');
-}
-
-
-// 4. 기본환경설정·쇼핑몰설정·SMS 기본설정은 같은 업체 선택 화면을 쓰고, 선택한 업체 항목만 보인다.
+// 3. 아이코드 계정 값은 따옴표 등이 그대로 저장될 수 있으므로 입력란·충전 링크에 이스케이프해 출력한다.
 foreach (array('adm/config_form.php', 'adm/shop_admin/configform.php', 'adm/sms_admin/config.php') as $path) {
     $body = file_get_contents($root.'/'.$path);
-    check(strpos($body, "sms_provider_rows.inc.php") !== false, $path.' 공통 업체 선택 화면 사용');
-    check(strpos($body, 'aligo_config_rows.inc.php') === false && strpos($body, 'bizppurio_config_rows.inc.php') === false && strpos($body, 'icode_config_rows.inc.php') === false, $path.' 업체 항목 직접 포함 없음');
+    check(!preg_match('/echo\s+\$config\[\'cf_(icode_[a-z_]+|sms_use)\'\]/', $body), $path.' 아이코드 설정값 원문 출력 없음');
+    check(strpos($body, "icode_id=<?php echo urlencode(\$config['cf_icode_id']); ?>&amp;icode_passwd=<?php echo urlencode(\$config['cf_icode_pw']); ?>") !== false,
+        $path.' 충전 링크 계정 값 URL 인코딩');
 }
-foreach (array('adm/aligo_config_rows.inc.php' => 'aligo', 'adm/bizppurio_config_rows.inc.php' => 'bizppurio', 'adm/icode_config_rows.inc.php' => 'icode') as $path => $p) {
-    $body = file_get_contents($root.'/'.$path);
-    check(substr_count($body, '<tr class="') === substr_count($body, 'sms_provider_fld '.$p.'_provider_fld'), $path.' 모든 행이 업체 표시 전환 대상');
+foreach (array('cf_icode_id', 'cf_icode_pw', 'cf_icode_token_key', 'cf_icode_server_ip', 'cf_sms_use') as $name) {
+    $tag = input_tag(file_get_contents($root.'/adm/sms_admin/config.php'), $name);
+    check(strpos($tag, 'get_sanitize_input(') !== false, 'adm/sms_admin/config.php '.$name.' 입력란 값 이스케이프');
 }
 
 echo "OK {$checks} checks\n";

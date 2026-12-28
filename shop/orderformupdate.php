@@ -970,22 +970,8 @@ if($config['cf_sms_use'] && ($default['de_sms_use2'] || $default['de_sms_use3'])
 
             $idx = 'de_sms_use'.($s + 2);
 
-            // 알림톡 템플릿 변수
-            $sms_options = array(
-                'alimtalk_event' => ($s == 0 ? 'shop_order' : 'shop_order_admin'),
-                'alimtalk_vars' => array(
-                    '이름' => $od_name,
-                    '보낸분' => $od_name,
-                    '받는분' => $od_b_name,
-                    '주문번호' => $od_id,
-                    '주문금액' => number_format($tot_ct_price + $od_send_cost + (int) $od_send_cost2),
-                    '회원아이디' => $member['mb_id'],
-                    '회사명' => $default['de_admin_company_name'],
-                ),
-            );
-
             if($default[$idx] && $recv_number) {
-                $sms_messages[] = array('recv' => $recv_number, 'send' => $send_number, 'cont' => $sms_content, 'options' => $sms_options);
+                $sms_messages[] = array('recv' => $recv_number, 'send' => $send_number, 'cont' => $sms_content);
                 $sms_count++;
             }
         }
@@ -997,18 +983,7 @@ if($config['cf_sms_use'] && ($default['de_sms_use2'] || $default['de_sms_use3'])
             $recv_number = preg_replace("/[^0-9]/", "", $od_hp);
             $send_number = preg_replace("/[^0-9]/", "", $default['de_admin_company_tel']);
 
-            $sms_options = array(
-                'alimtalk_event' => 'shop_bank_account',
-                'alimtalk_vars' => array(
-                    '이름' => $od_name,
-                    '주문번호' => $od_id,
-                    '입금액' => number_format($od_misu),
-                    '계좌' => $od_bank_account,
-                    '회사명' => $default['de_admin_company_name'],
-                ),
-            );
-
-            $sms_messages[] = array('recv' => $recv_number, 'send' => $send_number, 'cont' => $sms_content, 'options' => $sms_options);
+            $sms_messages[] = array('recv' => $recv_number, 'send' => $send_number, 'cont' => $sms_content);
             $sms_count++;
         }
 
@@ -1018,12 +993,49 @@ if($config['cf_sms_use'] && ($default['de_sms_use2'] || $default['de_sms_use3'])
 
         // SMS 전송
         if($sms_count > 0) {
-            if(g5_sms_is_api_provider()) {
-                include_once(G5_LIB_PATH.'/sms.lib.php');
+            if($config['cf_sms_type'] == 'LMS') {
+                include_once(G5_LIB_PATH.'/icode.lms.lib.php');
+
+                $port_setting = get_icode_port_type($config['cf_icode_id'], $config['cf_icode_pw']);
+
+                // SMS 모듈 클래스 생성
+                if($port_setting !== false) {
+                    $SMS = new LMS;
+                    $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $port_setting);
+                    
+                    for($s=0; $s<count($sms_messages); $s++) {
+                        $strDest     = array();
+                        $strDest[]   = $sms_messages[$s]['recv'];
+                        $strCallBack = $sms_messages[$s]['send'];
+                        $strCaller   = iconv_euckr(trim($default['de_admin_company_name']));
+                        $strSubject  = '';
+                        $strURL      = '';
+                        $strData     = iconv_euckr($sms_messages[$s]['cont']);
+                        $strDate     = '';
+                        $nCount      = count($strDest);
+
+                        $res = $SMS->Add($strDest, $strCallBack, $strCaller, $strSubject, $strURL, $strData, $strDate, $nCount);
+
+                        $SMS->Send();
+                        $SMS->Init(); // 보관하고 있던 결과값을 지웁니다.
+                    }
+                }
+            } else {
+                include_once(G5_LIB_PATH.'/icode.sms.lib.php');
+
+                $SMS = new SMS; // SMS 연결
+                $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $config['cf_icode_server_port']);
 
                 for($s=0; $s<count($sms_messages); $s++) {
-                    g5_sms_send($sms_messages[$s]['recv'], $sms_messages[$s]['send'], $sms_messages[$s]['cont'], isset($sms_messages[$s]['options']) ? $sms_messages[$s]['options'] : array());
+                    $recv_number = $sms_messages[$s]['recv'];
+                    $send_number = $sms_messages[$s]['send'];
+                    $sms_content = iconv_euckr($sms_messages[$s]['cont']);
+
+                    $SMS->Add($recv_number, $send_number, $config['cf_icode_id'], $sms_content, "");
                 }
+
+                $SMS->Send();
+                $SMS->Init(); // 보관하고 있던 결과값을 지웁니다.
             }
         }
     }

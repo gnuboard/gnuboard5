@@ -280,9 +280,9 @@ function get_max_value($arr)
             $option_noti = (int)$row['cnt'];
 
             // SMS 정보
-            $sms_remain_text = '사용 안 함';
-            if (g5_sms_is_api_provider()) {
-                $sms_remain_text = (string) g5_sms_provider_call(null, 'remain', array(), g5_sms_provider_name().' 사이트에서 확인');
+            $userinfo = array('coin'=>0);
+            if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
+                $userinfo = get_icode_userinfo($config['cf_icode_id'], $config['cf_icode_pw']);
             }
             ?>
             <div id="sidx_stock" class="tbl_head01 tbl_wrap">
@@ -291,14 +291,14 @@ function get_max_value($arr)
                 <tr>
                     <th scope="col">재고부족 상품</th>
                     <th scope="col">재고부족 옵션</th>
-                    <th scope="col">SMS 잔여</th>
+                    <th scope="col">SMS 잔여금액</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr>
                     <td class="td_num2"><a href="./itemstocklist.php"><?php echo number_format($item_noti); ?></a></td>
                     <td class="td_num2"><a href="./optionstocklist.php"><?php echo number_format($option_noti); ?></a></td>
-                    <td class="td_price"><?php echo $sms_remain_text; ?></td>
+                    <td class="td_price"><?php echo display_price(intval($userinfo['coin'])); ?></td>
                 </tr>
                 </tbody>
                 </table>
