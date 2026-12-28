@@ -211,7 +211,7 @@ function conv_sms_contents($od_id, $contents)
 
     $sms_contents = '';
 
-    if ($od_id && $config['cf_sms_use'] == 'icode')
+    if ($od_id && g5_sms_is_api_provider())
     {
         $sql = " select od_id, od_name, od_invoice, od_receipt_price, od_delivery_company
                     from {$g5['g5_shop_order_table']} where od_id = '$od_id' ";
@@ -227,6 +227,31 @@ function conv_sms_contents($od_id, $contents)
     }
 
     return stripslashes($sms_contents);
+}
+
+// 주문 SMS의 치환 값을 알림톡 템플릿 변수로 돌려준다(conv_sms_contents와 같은 값).
+function conv_sms_alimtalk_vars($od_id)
+{
+    global $g5, $config, $default;
+
+    if (!$od_id || !g5_sms_is_api_provider()) {
+        return array();
+    }
+
+    $od = sql_fetch(" select od_id, od_name, od_invoice, od_receipt_price, od_delivery_company
+                from {$g5['g5_shop_order_table']} where od_id = '".sql_real_escape_string($od_id)."' ");
+    if (!$od) {
+        return array();
+    }
+
+    return array(
+        '이름' => stripslashes($od['od_name']),
+        '입금액' => number_format($od['od_receipt_price']),
+        '택배회사' => stripslashes($od['od_delivery_company']),
+        '운송장번호' => stripslashes($od['od_invoice']),
+        '주문번호' => $od['od_id'],
+        '회사명' => stripslashes($default['de_admin_company_name']),
+    );
 }
 
 function pg_setting_check($is_print=false){

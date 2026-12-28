@@ -360,55 +360,29 @@ elseif($TOSS_STATUS == "WAITING_FOR_DEPOSIT")
         }
                 
         // 전화번호가 있고 SMS 발송 설정이 활성화된 경우에만 발송
-        if($customer_phone && $sms_message && $config['cf_icode_id'] && $config['cf_icode_pw']) {
+        if($customer_phone && $sms_message && is_sms_send('settle_toss')) {
             // SMS 발송
             $sms_messages = array();
             $receive_number = preg_replace("/[^0-9]/", "", $customer_phone);   // 수신자번호
             $send_number = preg_replace("/[^0-9]/", "", $default['de_admin_company_tel']); // 발신자번호
-            $sms_messages[] = array('recv' => $receive_number, 'send' => $send_number, 'cont' => $sms_message);
+            $sms_options = array(
+                'alimtalk_event' => 'shop_vbank_retry',
+                'alimtalk_vars' => array(
+                    '이름' => $customer_name,
+                    '주문구분' => ($row['pp_id'] ? '개인결제번호' : '주문번호'),
+                    '번호' => ($row['pp_id'] ? $TOSS_ORDERID : $od_id),
+                    '회사명' => $default['de_admin_company_name'],
+                ),
+            );
+            $sms_messages[] = array('recv' => $receive_number, 'send' => $send_number, 'cont' => $sms_message, 'options' => $sms_options);
             
             // SMS 발송 처리
-            if($config['cf_sms_type'] == 'LMS') {
-                include_once(G5_LIB_PATH.'/icode.lms.lib.php');
-                
-                $port_setting = get_icode_port_type($config['cf_icode_id'], $config['cf_icode_pw']);
-                
-                if($port_setting !== false) {
-                    $SMS = new LMS;
-                    $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $port_setting);
-                    
-                    for($s=0; $s<count($sms_messages); $s++) {
-                        $strDest     = array();
-                        $strDest[]   = $sms_messages[$s]['recv'];
-                        $strCallBack = $sms_messages[$s]['send'];
-                        $strCaller   = iconv_euckr(trim($default['de_admin_company_name']));
-                        $strSubject  = '';
-                        $strURL      = '';
-                        $strData     = iconv_euckr($sms_messages[$s]['cont']);
-                        $strDate     = '';
-                        $nCount      = count($strDest);
-                        
-                        $res = $SMS->Add($strDest, $strCallBack, $strCaller, $strSubject, $strURL, $strData, $strDate, $nCount);
-                        $SMS->Send();
-                        $SMS->Init();
-                    }
-                }
-            } else {
-                include_once(G5_LIB_PATH.'/icode.sms.lib.php');
-                
-                $SMS = new SMS;
-                $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $config['cf_icode_server_port']);
-                
+            if(g5_sms_is_api_provider()) {
+                include_once(G5_LIB_PATH.'/sms.lib.php');
+
                 for($s=0; $s<count($sms_messages); $s++) {
-                    $recv_number = $sms_messages[$s]['recv'];
-                    $send_number = $sms_messages[$s]['send'];
-                    $sms_content = iconv_euckr($sms_messages[$s]['cont']);
-                    
-                    $SMS->Add($recv_number, $send_number, $config['cf_icode_id'], $sms_content, "");
+                    g5_sms_send($sms_messages[$s]['recv'], $sms_messages[$s]['send'], $sms_messages[$s]['cont'], isset($sms_messages[$s]['options']) ? $sms_messages[$s]['options'] : array());
                 }
-                
-                $SMS->Send();
-                $SMS->Init();
             }
             
             // SMS 발송 로그 기록

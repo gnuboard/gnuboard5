@@ -18,7 +18,7 @@ include_once(G5_ADMIN_PATH.'/admin.head.php');
 </div>
 
 <?php
-if ($config['cf_sms_use'] == 'icode') { // 아이코드 사용
+if (g5_sms_is_api_provider()) { // 문자 업체(알리고·비즈뿌리오) 사용
 ?>
 <div id="sms5_send">
 
@@ -37,7 +37,7 @@ if ($config['cf_sms_use'] == 'icode') { // 아이코드 사용
             <label for="wr_message" id="wr_message_lbl">내용</label>
             <textarea name="wr_message" id="wr_message" class="box_txt box_square" onkeyup="byte_check('wr_message', 'sms_bytes');" accesskey="m"></textarea>
 
-            <div id="sms_byte"><span id="sms_bytes">0</span> / <span id="sms_max_bytes"><?php echo ($config['cf_sms_type'] == 'LMS' ? 90 : 80); ?></span> byte</div>
+            <div id="sms_byte"><span id="sms_bytes">0</span> / <span id="sms_max_bytes">90</span> byte</div>
 
             <button type="button" id="write_sc_btn" class="write_scemo_btn">특수<br>기호</button>
             <div id="write_sc" class="write_scemo">
@@ -411,7 +411,8 @@ function byte_check(wr_message, sms_bytes)
     var conts = document.getElementById(wr_message);
     var bytes = document.getElementById(sms_bytes);
     var max_bytes = document.getElementById("sms_max_bytes");
-    var lms_max_length = <?php echo G5_ICODE_LMS_MAX_LENGTH;?>
+    var lms_max_length = 2000;
+    var sms_max_length = 90;
 
     var i = 0;
     var cnt = 0;
@@ -464,10 +465,10 @@ function byte_check(wr_message, sms_bytes)
         return;
     }
     <?php } else { ?>
-    if (cnt > 80)
+    if (cnt > sms_max_length)
     {
-        exceed = cnt - 80;
-        alert('메시지 내용은 80바이트를 넘을수 없습니다.\n\n작성하신 메세지 내용은 '+ exceed +'byte가 초과되었습니다.\n\n초과된 부분은 자동으로 삭제됩니다.');
+        exceed = cnt - sms_max_length;
+        alert('메시지 내용은 '+ sms_max_length +'바이트를 넘을수 없습니다.\n\n작성하신 메세지 내용은 '+ exceed +'byte가 초과되었습니다.\n\n초과된 부분은 자동으로 삭제됩니다.');
         var tcnt = 0;
         var xcnt = 0;
         var tmp = conts.value;
@@ -480,7 +481,7 @@ function byte_check(wr_message, sms_bytes)
                 tcnt += 1;
             }
 
-            if (tcnt > 80) {
+            if (tcnt > sms_max_length) {
                 tmp = tmp.substring(0,i);
                 break;
             } else {
@@ -822,14 +823,14 @@ var sms_obj={
 })(jQuery);
 </script>
 
-<?php } else { //아이코드 사용설정이 안되어 있다면... ?>
+<?php } else { // 문자 업체가 선택되지 않았다면 ?>
 
 <section>
     <h2 class="h2_frm">SMS 문자전송 서비스를 사용할 수 없습니다.</h2>
     <div class="local_desc01 local_desc">
         <p>
             SMS 를 사용하지 않고 있기 때문에, 문자 전송을 할 수 없습니다.<br>
-            SMS 사용 설정은 <a href="../config_form.php#anc_cf_sms" class="btn_frmline">환경설정 &gt; 기본환경설정 &gt; SMS설정</a> 에서 SMS 사용을 아이코드로 변경해 주셔야 사용하실수 있습니다.
+            SMS 사용 설정은 <a href="../config_form.php#anc_cf_sms" class="btn_frmline">환경설정 &gt; 기본환경설정 &gt; SMS설정</a> 에서 SMS 사용을 문자 업체로 선택해 주셔야 사용하실 수 있습니다.
         </p>
     </div>
 </section>

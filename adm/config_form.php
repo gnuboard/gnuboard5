@@ -43,19 +43,6 @@ $pg_anchor = '<ul class="anchor">
     <li><a href="#anc_cf_sms">SMS</a></li>
     <li><a href="#anc_cf_extra">여분필드</a></li>
 </ul>';
-
-
-if (!$config['cf_icode_server_ip']) {
-    $config['cf_icode_server_ip'] = '211.172.232.124';
-}
-if (!$config['cf_icode_server_port']) {
-    $config['cf_icode_server_port'] = '7295';
-}
-
-$userinfo = array('payment' => '');
-if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
-    $userinfo = get_icode_userinfo($config['cf_icode_id'], $config['cf_icode_pw']);
-}
 ?>
 
 <form name="fconfigform" id="fconfigform" method="post" onsubmit="return fconfigform_submit(this);">
@@ -546,7 +533,7 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                     <tr>
                         <th scope="row"><label for="cf_use_promotion">회원가입 약관 동의에<br>광고성 정보 수신 동의 표시 여부</label></th>
                         <td colspan="3">
-                            <?php echo help('<b>광고성 정보 수신 · 마케팅 목적의 개인정보 수집 및 이용 · 개인정보 제 3자 제공</b> 여부를 설정합니다. <b>SMS 또는 카카오톡</b> 사용 시 <b>개인정보 제3자 제공</b>이 활성화됩니다.'); ?>
+                            <?php echo help('<b>광고성 정보 수신 · 마케팅 목적의 개인정보 수집 및 이용</b> 여부를 설정합니다. 문자 업체는 개인정보 처리위탁이므로 <b>개인정보 제3자 제공</b> 동의는 받지 않습니다.'); ?>
                             <?php echo help('동의한 회원에게 <b>카카오톡(친구톡)·문자</b>로 광고성 메시지를 발송할 수 있습니다.'); ?>
                             <?php echo help('<b>휴대전화번호</b> 사용을 위해서는 <b>기본환경설정 > 회원가입 > 휴대전화번호 입력</b>을 <b>[보이기]</b> 또는 <b>[필수입력]</b>으로 설정해야 하며, 미설정 시 수집이 불가합니다.'); ?>
                             <?php echo help('* 「정보통신망이용촉진및정보보호등에관한법률」에 따라 <b>광고성 정보 수신 동의</b>를 매 2년마다 반드시 확인해야 합니다.'); ?>
@@ -1087,82 +1074,7 @@ if ($config['cf_sms_use'] && $config['cf_icode_id'] && $config['cf_icode_pw']) {
                     <col>
                 </colgroup>
                 <tbody>
-                    <tr>
-                        <th scope="row"><label for="cf_sms_use">SMS 사용</label></th>
-                        <td>
-                            <select id="cf_sms_use" name="cf_sms_use">
-                                <option value="" <?php echo get_selected($config['cf_sms_use'], ''); ?>>사용안함</option>
-                                <option value="icode" <?php echo get_selected($config['cf_sms_use'], 'icode'); ?>>아이코드</option>
-                            </select>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="cf_sms_type">SMS 전송유형</label></th>
-                        <td>
-                            <?php echo help("전송유형을 SMS로 선택하시면 최대 80바이트까지 전송하실 수 있으며<br>LMS로 선택하시면 90바이트 이하는 SMS로, 그 이상은 " . G5_ICODE_LMS_MAX_LENGTH . "바이트까지 LMS로 전송됩니다.<br>요금은 건당 SMS는 16원, LMS는 48원입니다."); ?>
-                            <select id="cf_sms_type" name="cf_sms_type">
-                                <option value="" <?php echo get_selected($config['cf_sms_type'], ''); ?>>SMS</option>
-                                <option value="LMS" <?php echo get_selected($config['cf_sms_type'], 'LMS'); ?>>LMS</option>
-                            </select>
-                        </td>
-                    </tr>
-                    <tr class="icode_old_version">
-                        <th scope="row"><label for="cf_icode_id">아이코드 회원아이디<br>(구버전)</label></th>
-                        <td>
-                            <?php echo help("아이코드에서 사용하시는 회원아이디를 입력합니다."); ?>
-                            <input type="text" name="cf_icode_id" value="<?php echo get_sanitize_input($config['cf_icode_id']); ?>" id="cf_icode_id" class="frm_input" size="20" autocomplete="off">
-                        </td>
-                    </tr>
-                    <tr class="icode_old_version">
-                        <th scope="row"><label for="cf_icode_pw">아이코드 비밀번호<br>(구버전)</label></th>
-                        <td>
-                            <?php echo help("아이코드에서 사용하시는 비밀번호를 입력합니다."); ?>
-                            <input type="password" name="cf_icode_pw" value="<?php echo get_sanitize_input($config['cf_icode_pw']); ?>" id="cf_icode_pw" class="frm_input" autocomplete="new-password">
-                        </td>
-                    </tr>
-                    <tr class="icode_old_version <?php if (!(isset($userinfo['payment']) && $userinfo['payment'])) { echo 'cf_tr_hide'; } ?>">
-                        <th scope="row">요금제<br>(구버전)</th>
-                        <td>
-                            <input type="hidden" name="cf_icode_server_ip" value="<?php echo get_sanitize_input($config['cf_icode_server_ip']); ?>">
-                            <?php
-                            if ($userinfo['payment'] == 'A') {
-                                echo '충전제';
-                                echo '<input type="hidden" name="cf_icode_server_port" value="7295">';
-                            } elseif ($userinfo['payment'] == 'C') {
-                                echo '정액제';
-                                echo '<input type="hidden" name="cf_icode_server_port" value="7296">';
-                            } else {
-                                echo '가입해주세요.';
-                                echo '<input type="hidden" name="cf_icode_server_port" value="7295">';
-                            }
-                            ?>
-                        </td>
-                    </tr>
-                    <?php if ($userinfo['payment'] == 'A') { ?>
-                        <tr class="icode_old_version">
-                            <th scope="row">충전 잔액<br>(구버전)</th>
-                            <td>
-                                <?php echo number_format($userinfo['coin']); ?> 원.
-                                <a href="http://www.icodekorea.com/smsbiz/credit_card_amt.php?icode_id=<?php echo urlencode($config['cf_icode_id']); ?>&amp;icode_passwd=<?php echo urlencode($config['cf_icode_pw']); ?>" target="_blank" class="btn_frmline">충전하기</a>
-                            </td>
-                        </tr>
-                    <?php } ?>
-                    <tr class="icode_json_version">
-                        <th scope="row"><label for="cf_icode_token_key">아이코드 토큰키<br>(JSON버전)</label></th>
-                        <td>
-                            <?php echo help("아이코드 JSON 버전의 경우 아이코드 토큰키를 입력시 실행됩니다.<br>SMS 전송유형을 LMS로 설정시 90바이트 이내는 SMS, 90 ~ 2000 바이트는 LMS 그 이상은 절삭 되어 LMS로 발송됩니다."); ?>
-                            <input type="text" name="cf_icode_token_key" value="<?php echo isset($config['cf_icode_token_key']) ? get_sanitize_input($config['cf_icode_token_key']) : ''; ?>" id="cf_icode_token_key" class="frm_input" size="40">
-                            <?php echo help("아이코드 사이트 -> 토큰키관리 메뉴에서 생성한 토큰키를 입력합니다."); ?>
-                            <br>
-                            서버아이피 : <?php echo $_SERVER['SERVER_ADDR']; ?>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row">아이코드 SMS 신청<br>회원가입</th>
-                        <td>
-                            <a href="http://icodekorea.com/res/join_company_fix_a.php?sellid=sir2" target="_blank" class="btn_frmline">아이코드 회원가입</a>
-                        </td>
-                    </tr>
+                    <?php include G5_ADMIN_PATH.'/sms_provider_rows.inc.php'; ?>
                 </tbody>
             </table>
         </div>
