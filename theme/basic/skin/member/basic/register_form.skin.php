@@ -329,42 +329,11 @@ gif, jpg, png파일만 가능하며 용량 <?php echo number_format($config['cf_
 				<template id="tpl_promotion">
 					수집·이용에 동의한 개인정보를 이용하여 이메일/SMS/카카오톡 등으로 오전 8시~오후 9시에 광고성 정보를 전송할 수 있습니다.<br>
 					동의는 언제든지 마이페이지에서 철회할 수 있습니다.
+					<?php if (g5_sms_is_api_provider()) { // 광고성 문자 발송 수탁자(개인정보 처리위탁) ?>
+					<br>광고성 문자 발송 업무는 <?php echo get_text(g5_sms_provider_name()); ?>에 위탁합니다(위탁 항목: 이름, 휴대폰 번호).
+					<?php } ?>
 				</template>
 				</li>
-
-				<!-- (선택) 개인정보 제3자 제공 동의 -->
-				<!-- SMS 사용시에만 -->
-				<?php
-					$configKeys = array('cf_sms_use');
-					$companies = array('icode' => '아이코드');
-
-					$usedCompanies = array();
-					foreach ($configKeys as $key) {
-						if (!empty($config[$key]) && isset($companies[$config[$key]])) {
-							$usedCompanies[] = $companies[$config[$key]];
-						}
-					}
-				?>
-				<?php if (!empty($usedCompanies)) { ?>
-				<li class="chk_box">
-				<div class="consent-line">
-					<input type="checkbox" name="mb_thirdparty_agree" value="1" id="reg_mb_thirdparty_agree" aria-describedby="desc_thirdparty" <?php echo $member['mb_thirdparty_agree'] ? 'checked' : ''; ?> class="selec_chk marketing-sync">
-					<label for="reg_mb_thirdparty_agree"><span></span><b class="sound_only">(선택) 개인정보 제3자 제공 동의</b></label>
-					<span class="chk_li">(선택) 개인정보 제3자 제공 동의</span>
-					<button type="button" class="js-open-consent" data-title="개인정보 제3자 제공 동의" data-template="#tpl_thirdparty" data-check="#reg_mb_thirdparty_agree" aria-controls="consentDialog">자세히보기</button>
-				</div>
-				<input type="hidden" name="mb_thirdparty_agree_default" value="<?php echo $member['mb_thirdparty_agree'] ?>">
-				<div id="desc_thirdparty" class="sound_only">개인정보 제3자 제공 동의에 대한 안내입니다. 자세히보기를 눌러 전문을 확인할 수 있습니다.</div>
-				<div class="consent-date"><?php if ($member['mb_thirdparty_agree'] == 1 && $member['mb_thirdparty_date'] != "0000-00-00 00:00:00") echo "(동의일자: ".$member['mb_thirdparty_date'].")"; ?></div>
-
-				<template id="tpl_thirdparty">
-					* 목적: 상품/서비스, 사은/판촉행사, 이벤트 등의 마케팅 안내(카카오톡 등)<br>
-					* 항목: 이름, 휴대폰 번호<br>
-					* 제공받는 자: <?php echo implode(', ', $usedCompanies);?><br>
-					* 보유기간: 제공 목적 서비스 기간 또는 동의 철회 시까지
-				</template>
-				</li>
-				<?php } ?>
 			</ul>
 		</div>
 		<?php } ?>
