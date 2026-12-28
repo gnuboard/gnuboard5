@@ -174,15 +174,25 @@ if ($w == '' && (isset($_POST['cp_sms_send']) || isset($_POST['cp_email_send']))
             continue;
 
         // SMS
-        if($config['cf_sms_use'] == 'icode' && $_POST['cp_sms_send'] && $arr_send_list[$i]['mb_hp'] && $arr_send_list[$i]['mb_sms']) {
+        if(g5_sms_is_api_provider() && $_POST['cp_sms_send'] && $arr_send_list[$i]['mb_hp'] && $arr_send_list[$i]['mb_sms']) {
             $sms_contents = $cp_subject.' 쿠폰이 '.get_text($arr_send_list[$i]['mb_name']).'님께 발행됐습니다. 쿠폰만료 : '.$cp_end.' '.str_replace('http://', '', G5_URL);
 
             if($sms_contents) {
                 $receive_number = preg_replace("/[^0-9]/", "", $arr_send_list[$i]['mb_hp']);   // 수신자번호
                 $send_number = preg_replace("/[^0-9]/", "", $default['de_admin_company_tel']); // 발신자번호
 
+                $sms_options = array(
+                    'alimtalk_event' => 'shop_coupon',
+                    'alimtalk_vars' => array(
+                        '이름' => get_text($arr_send_list[$i]['mb_name']),
+                        '쿠폰명' => $cp_subject,
+                        '쿠폰만료일' => $cp_end,
+                        '사이트주소' => str_replace('http://', '', G5_URL),
+                    ),
+                );
+
                 if($receive_number)
-                    $sms_messages[] = array('recv' => $receive_number, 'send' => $send_number, 'cont' => $sms_contents);
+                    $sms_messages[] = array('recv' => $receive_number, 'send' => $send_number, 'cont' => $sms_contents, 'options' => $sms_options);
             }
         }
 
@@ -219,49 +229,12 @@ if ($w == '' && (isset($_POST['cp_sms_send']) || isset($_POST['cp_email_send']))
     // SMS발송
     $sms_count = count($sms_messages);
     if($sms_count > 0) {
-        if($config['cf_sms_type'] == 'LMS') {
-            include_once(G5_LIB_PATH.'/icode.lms.lib.php');
+        if(g5_sms_is_api_provider()) {
+            include_once(G5_LIB_PATH.'/sms.lib.php');
 
-            $port_setting = get_icode_port_type($config['cf_icode_id'], $config['cf_icode_pw']);
-
-            // SMS 모듈 클래스 생성
-            if($port_setting !== false) {
-                $SMS = new LMS;
-                $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $port_setting);
-
-                for($s=0; $s<$sms_count; $s++) {
-                    $strDest     = array();
-                    $strDest[]   = $sms_messages[$s]['recv'];
-                    $strCallBack = $sms_messages[$s]['send'];
-                    $strCaller   = iconv_euckr(trim($default['de_admin_company_name']));
-                    $strSubject  = '';
-                    $strURL      = '';
-                    $strData     = iconv_euckr($sms_messages[$s]['cont']);
-                    $strDate     = '';
-                    $nCount      = count($strDest);
-
-                    $res = $SMS->Add($strDest, $strCallBack, $strCaller, $strSubject, $strURL, $strData, $strDate, $nCount);
-
-                    $SMS->Send();
-                    $SMS->Init(); // 보관하고 있던 결과값을 지웁니다.
-                }
+            for($s=0; $s<count($sms_messages); $s++) {
+                g5_sms_send($sms_messages[$s]['recv'], $sms_messages[$s]['send'], $sms_messages[$s]['cont'], isset($sms_messages[$s]['options']) ? $sms_messages[$s]['options'] : array());
             }
-        } else {
-            include_once(G5_LIB_PATH.'/icode.sms.lib.php');
-
-            $SMS = new SMS; // SMS 연결
-            $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $config['cf_icode_server_port']);
-
-            for($s=0; $s<$sms_count; $s++) {
-                $recv_number = $sms_messages[$s]['recv'];
-                $send_number = $sms_messages[$s]['send'];
-                $sms_content = iconv_euckr($sms_messages[$s]['cont']);
-
-                $SMS->Add($recv_number, $send_number, $config['cf_icode_id'], $sms_content, "");
-            }
-
-            $SMS->Send();
-            $SMS->Init(); // 보관하고 있던 결과값을 지웁니다.
         }
     }
 }
