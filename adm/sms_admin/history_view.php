@@ -234,9 +234,7 @@ function all_send()
             else
                 $mb_id = '비회원';
 
-            // 예전 아이코드 발송 기록에는 아이코드 비밀번호가 남아 있을 수 있어 가린다.
-            if (!empty($config['cf_icode_pw']))
-                $res['hs_log'] = str_replace($config['cf_icode_pw'], '**********', $res['hs_log']);
+            $res['hs_log'] = str_replace($config['cf_icode_pw'], '**********', $res['hs_log']);
         ?>
         <tr class="<?php echo $bg; ?>">
             <td class="td_numsmall"><?php echo number_format($vnum--)?></td>

@@ -28,18 +28,44 @@ if ($w == "u")
         $row = sql_fetch($sql);
 
         // SMS 알림
-        if(g5_sms_is_api_provider() && $row['iq_hp']) {
+        if($config['cf_sms_use'] == 'icode' && $row['iq_hp']) {
             $sms_content = get_text($row['it_name']).' 상품문의에 답변이 등록되었습니다.';
             $send_number = preg_replace('/[^0-9]/', '', $default['de_admin_company_tel']);
             $recv_number = preg_replace('/[^0-9]/', '', $row['iq_hp']);
 
             if($recv_number) {
-                if(g5_sms_is_api_provider()) {
-                    include_once(G5_LIB_PATH.'/sms.lib.php');
-                    g5_sms_send($recv_number, $send_number, stripslashes($sms_content), array(
-                        'alimtalk_event' => 'shop_item_qa_answer',
-                        'alimtalk_vars' => array('상품명' => get_text($row['it_name']), '회사명' => $default['de_admin_company_name']),
-                    ));
+                if($config['cf_sms_type'] == 'LMS') {
+                    include_once(G5_LIB_PATH.'/icode.lms.lib.php');
+
+                    $port_setting = get_icode_port_type($config['cf_icode_id'], $config['cf_icode_pw']);
+
+                    // SMS 모듈 클래스 생성
+                    if($port_setting !== false) {
+                        $SMS = new LMS;
+                        $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $port_setting);
+
+                        $strDest     = array();
+                        $strDest[]   = $recv_number;
+                        $strCallBack = $send_number;
+                        $strCaller   = iconv_euckr(trim($default['de_admin_company_name']));
+                        $strSubject  = '';
+                        $strURL      = '';
+                        $strData     = iconv_euckr($sms_content);
+                        $strDate     = '';
+                        $nCount      = count($strDest);
+
+                        $res = $SMS->Add($strDest, $strCallBack, $strCaller, $strSubject, $strURL, $strData, $strDate, $nCount);
+
+                        $SMS->Send();
+                        $SMS->Init(); // 보관하고 있던 결과값을 지웁니다.
+                    }
+                } else {
+                    include_once(G5_LIB_PATH.'/icode.sms.lib.php');
+
+                    $SMS = new SMS; // SMS 연결
+                    $SMS->SMS_con($config['cf_icode_server_ip'], $config['cf_icode_id'], $config['cf_icode_pw'], $config['cf_icode_server_port']);
+                    $SMS->Add($recv_number, $send_number, $config['cf_icode_id'], iconv_euckr(stripslashes($sms_content)), "");
+                    $SMS->Send();
                 }
             }
         }
