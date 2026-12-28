@@ -43,10 +43,14 @@ if ($_POST['act_button'] == "선택SMS전송") {
         }
 
         // SMS 전송으로 변경함
+        // 같은 상품·번호의 중복 신청이 남아 있어도 한 번만 보내도록 미발송 신청을 함께 처리한다.
+        $ss_it_id = sql_escape_string($row['it_id']);
+        $ss_hp = sql_escape_string($row['ss_hp']);
         $sql = " update {$g5['g5_shop_item_stocksms_table']}
                     set ss_send = '1',
                         ss_send_time = '".G5_TIME_YMDHIS."'
-                    where ss_id = '{$ss_id}' ";
+                    where ss_id = '{$ss_id}'
+                       or ( it_id = '{$ss_it_id}' and ss_hp = '{$ss_hp}' and ss_send = '0' ) ";
         sql_query($sql);
     }
 
