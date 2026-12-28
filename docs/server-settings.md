@@ -18,6 +18,7 @@
 | `G5_ORDER_DATA_ACCESS_TTL` | 5.6.39 | 7200초 | 결제창을 오래 띄워 두는 쇼핑몰 |
 | `password_lost_rate_policy` 훅 | 5.6.42 | IP 10회/6초 등 | 관리자 설정으로 부족한 경우 |
 | `shop_order_sms_rate_limits` 훅 | 5.6.67 | IP 연속 10회·6분에 1회, 수신번호 연속 3회·20분에 1회 | 한 IP에서 주문이 많이 들어오는 쇼핑몰 |
+| `shop_stocksms_rate_limits` 훅 | 5.6.69 | IP 연속 10회·6분에 1회, 휴대폰 번호 연속 5회·20분에 1회 | 한 IP에서 재입고SMS 알림 신청이 많이 들어오는 쇼핑몰 |
 | `G5_KCP_REST_*` | 5.6.44 / 5.6.59 | 없음 | KCP REST API를 사용하는 쇼핑몰 |
 | `G5_CERT_FIND_TTL` | 5.6.51 | 600초 | 본인인증 비밀번호 찾기 사용 사이트 |
 | `G5_SESSION_COOKIE_SAMESITE` | 5.6.64 | `Lax` | 결제·본인인증 후 로그인이 풀리거나 주문이 거부되는 사이트 |
@@ -282,6 +283,34 @@ function site_order_sms_rate_limits($limits)
     return $limits;
 }
 add_replace('shop_order_sms_rate_limits', 'site_order_sms_rate_limits', 10, 1);
+```
+
+### `shop_stocksms_rate_limits`: 재입고SMS 알림 신청 빈도 제한 (5.6.69)
+
+재입고SMS 알림을 사용하는 쇼핑몰은 짧은 시간에 알림 신청을 반복하지 못하도록 제한합니다. 제한에 걸린 신청은 저장하지 않고 잠시 후 다시 시도하도록 안내합니다. 기본값으로 충분하면 훅이 필요 없습니다.
+
+기본 정책은 다음과 같습니다(`burst`: 연속 허용 횟수, `interval`: 1회가 회복되는 간격(초)). `ip`는 같은 접속(IP), `hp`는 신청한 같은 휴대폰 번호에 적용합니다.
+
+```php
+array(
+    'ip' => array('scope' => 'shop_stocksms_ip', 'identity' => '<접속 IP>', 'interval' => 360, 'burst' => 10),
+    'hp' => array('scope' => 'shop_stocksms_hp', 'identity' => '<휴대폰 번호>', 'interval' => 1200, 'burst' => 5),
+);
+```
+
+프록시 뒤에 있어 한 IP로 신청이 많이 들어오는 쇼핑몰은 `extend/`의 직접 만든 파일에서 값을 바꿀 수 있습니다. `scope`와 `identity`는 그대로 두고 `interval`·`burst`만 바꿉니다. 항목을 `false`로 바꾸면 그 제한을 쓰지 않습니다.
+
+```php
+<?php
+if (!defined('_GNUBOARD_')) exit;
+
+function site_stocksms_rate_limits($limits)
+{
+    $limits['ip']['burst'] = 50;      // 같은 IP 연속 50회
+    $limits['ip']['interval'] = 60;   // 이후 1분에 1회
+    return $limits;
+}
+add_replace('shop_stocksms_rate_limits', 'site_stocksms_rate_limits', 10, 1);
 ```
 
 ## 7. 웹 서버 설정
