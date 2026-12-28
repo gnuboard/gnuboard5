@@ -7,9 +7,9 @@ $mtype = isset($_REQUEST['mtype']) ? clean_xss_tags($_REQUEST['mtype'], 1, 1) : 
 
 if(empty($config['cf_sms_use'])){
     if( $mtype == "json" ){
-        die("{\"error\":\"환경 설정의 SMS 사용에서 아이코드를 사용설정해 주셔야 실행할수 있습니다.\"}");
+        die("{\"error\":\"환경 설정의 SMS 사용에서 문자 업체를 선택해 주셔야 실행할 수 있습니다.\"}");
     } else {
-        die("환경 설정의 SMS 사용에서 아이코드를 사용설정해 주셔야 실행할수 있습니다.");
+        die("환경 설정의 SMS 사용에서 문자 업체를 선택해 주셔야 실행할 수 있습니다.");
     }
 }
 

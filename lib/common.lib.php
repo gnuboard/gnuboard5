@@ -4540,7 +4540,7 @@ function replace_filename($name)
     return $return_filename;
 }
 
-// 아이코드 사용자정보
+// 아이코드 사용자정보(SMS·LMS 클래스를 직접 쓰는 예전 스킨 호환용)
 function get_icode_userinfo($id, $pass)
 {
     $res = get_sock('http://www.icodekorea.com/res/userinfo.php?userid='.$id.'&userpw='.$pass, 2);
@@ -5185,34 +5185,286 @@ function get_head_title($title){
     return $title;
 }
 
-function is_sms_send($is_type=''){
-    global $config;
-    
-    $is_sms_send = false;
-    
-    // 토큰키를 사용한다면
-    if(isset($config['cf_icode_token_key']) && $config['cf_icode_token_key']){
-        $is_sms_send = true;
-    } else if($config['cf_icode_id'] && $config['cf_icode_pw']) {
-        // 충전식일 경우 잔액이 있는지 체크
+/**
+ * 문자 업체 등록부.
+ *
+ * 문자 업체는 업체 정의 배열로 등록한다. 공통 코드(발송·관리자 화면·설정 저장·알림톡)는 등록된 업체만 보고 동작하므로
+ * 새 업체는 extend/ 파일에서 g5_sms_register_provider()를 호출해 붙인다(docs/sms-provider.md).
+ * 알리고·비즈뿌리오·아이코드도 같은 형식으로 g5_sms_builtin_providers()에 정의되어 있다.
+ *
+ * 업체 정의 키
+ * - name(필수): 관리자 화면에 보일 이름
+ * - send(필수): function($recv, $send, $message, $options) 발송 함수. 반환값은 g5_sms_send()와 같은 배열
+ * - file: 함수를 부르기 전에 include_once할 파일
+ * - fields: 계정 설정 항목. 항목 이름 => array('label', 'type'(text|password), 'help', 'required', 'maxlength')
+ *           값은 cf_sms_provider_config(JSON)에 업체별로 저장되며 g5_sms_provider_config()로 읽는다.
+ * - config_rows, config_sql: fields 대신 직접 만든 설정 화면 파일(전체 경로, 파일명만 쓰면 adm/ 기준)과
+ *   저장 SQL 조각 함수(function($ori_config), ", cf_... = '...'" 형식)
+ * - is_configured: function() 계정 설정 여부. 없으면 fields의 required 항목이 모두 있는지 본다.
+ * - success_code: 데모 사이트에서 접수로 기록할 성공 코드
+ * - alimtalk: 알림톡을 보낼 수 있으면 true(send가 $options['alimtalk']를 처리해야 한다)
+ * - button_types: 보낼 수 있는 알림톡 버튼 유형 배열(기본: 카카오 전체)
+ * - booking_check: function($time) 예약 발송 시각 검사. 문제가 있으면 오류 문구를 돌려준다.
+ * - remain: function() 쇼핑몰 현황의 SMS 잔여 문구
+ * - alimtalk_profiles: function() 카카오채널(발신 프로필) 목록 array('success', 'message', 'list')
+ * - alimtalk_templates: function($senderkey) 승인된 템플릿 목록 array('success', 'message', 'templates', 'skipped')
+ */
 
-        $userinfo = get_icode_userinfo($config['cf_icode_id'], $config['cf_icode_pw']);
+/**
+ * 그누보드에 들어 있는 문자 업체 정의.
+ *
+ * @return array 업체 키 => 업체 정의
+ */
+function g5_sms_builtin_providers()
+{
+    return array(
+        'aligo' => array(
+            'name' => '알리고',
+            'file' => G5_LIB_PATH.'/sms.lib.php',
+            'send' => 'aligo_send',
+            'is_configured' => 'aligo_is_configured',
+            'config_rows' => 'aligo_config_rows.inc.php',
+            'config_sql' => 'aligo_admin_config_sql',
+            'success_code' => '1',
+            'alimtalk' => true,
+            'button_types' => array('WL', 'AL', 'DS', 'BK', 'MD', 'AC'),
+            'booking_check' => 'aligo_booking_check',
+            'remain' => 'aligo_remain_text',
+            'alimtalk_profiles' => 'aligo_alimtalk_profiles',
+            'alimtalk_templates' => 'aligo_alimtalk_remote_templates',
+        ),
+        'bizppurio' => array(
+            'name' => '비즈뿌리오',
+            'file' => G5_LIB_PATH.'/sms.lib.php',
+            'send' => 'bizppurio_send',
+            'is_configured' => 'bizppurio_is_configured',
+            'config_rows' => 'bizppurio_config_rows.inc.php',
+            'config_sql' => 'bizppurio_admin_config_sql',
+            'success_code' => '1000',
+            'alimtalk' => true,
+            'booking_check' => 'bizppurio_booking_check',
+            'remain' => 'bizppurio_remain_text',
+        ),
+        // 아이코드는 문자 전용이다. alimtalk을 정의하지 않아 알림톡 설정과 발송이 모두 막힌다.
+        'icode' => array(
+            'name' => '아이코드',
+            'file' => G5_LIB_PATH.'/sms.lib.php',
+            'send' => 'icode_send',
+            'is_configured' => 'icode_is_configured',
+            'config_rows' => 'icode_config_rows.inc.php',
+            'config_sql' => 'icode_admin_config_sql',
+            'success_code' => '00',
+            'remain' => 'icode_remain_text',
+        ),
+    );
+}
 
-        if($userinfo['code'] == 0) {
-            if($userinfo['payment'] == 'C') { // 정액제
-                $is_sms_send = true;
-            } else {
-                $minimum_coin = 100;
-                if(defined('G5_ICODE_COIN'))
-                    $minimum_coin = intval(G5_ICODE_COIN);
+/**
+ * 등록된 문자 업체 정의를 읽거나 새 업체를 더한다(내부용, g5_sms_register_provider()를 쓴다).
+ *
+ * @param string|null $key 등록할 업체 키
+ * @param array|null $provider 업체 정의
+ * @return array 업체 키 => 업체 정의
+ */
+function g5_sms_provider_registry($key = null, $provider = null)
+{
+    static $providers = null;
 
-                if((int)$userinfo['coin'] >= $minimum_coin)
-                    $is_sms_send = true;
+    if ($providers === null) {
+        $providers = g5_sms_builtin_providers();
+    }
+
+    if ($key !== null) {
+        $providers[$key] = $provider;
+    }
+
+    return $providers;
+}
+
+/**
+ * 문자 업체를 등록한다. 같은 키로 다시 등록하면 정의를 바꾼다(기본 업체 포함).
+ *
+ * @param string $key cf_sms_use에 저장할 업체 키(영소문자로 시작, 영소문자·숫자·_ 30자까지)
+ * @param array $provider 업체 정의(g5_sms_builtin_providers() 참고)
+ * @return bool 등록 여부
+ */
+function g5_sms_register_provider($key, $provider)
+{
+    if (!is_string($key) || !preg_match('/^[a-z][a-z0-9_]{0,29}$/', $key)
+        || !is_array($provider) || empty($provider['name']) || !is_string($provider['name']) || empty($provider['send'])) {
+        return false;
+    }
+
+    if (isset($provider['fields']) && is_array($provider['fields'])) {
+        foreach ($provider['fields'] as $name => $field) {
+            if (!is_string($name) || !preg_match('/^[a-z][a-z0-9_]{0,49}$/', $name) || !is_array($field)) {
+                return false;
             }
         }
     }
 
-    return $is_sms_send;
+    g5_sms_provider_registry($key, $provider);
+
+    return true;
+}
+
+/**
+ * 문자 업체 정의를 돌려준다.
+ *
+ * @param string|null $key 생략하면 기본환경설정의 SMS 사용 값
+ * @return array|null
+ */
+function g5_sms_provider($key = null)
+{
+    global $config;
+
+    if ($key === null) {
+        $key = isset($config['cf_sms_use']) ? $config['cf_sms_use'] : '';
+    }
+
+    $providers = g5_sms_provider_registry();
+
+    return (is_string($key) && isset($providers[$key])) ? $providers[$key] : null;
+}
+
+/**
+ * 업체 정의에 해당 기능(함수 키)이 있는지 확인한다.
+ *
+ * @param string|null $key 업체 키(생략하면 기본환경설정 값)
+ * @param string $hook 정의 키(alimtalk_templates 등)
+ * @return bool
+ */
+function g5_sms_provider_has($key, $hook)
+{
+    $provider = g5_sms_provider($key);
+
+    return $provider !== null && !empty($provider[$hook]);
+}
+
+/**
+ * 업체 정의의 함수를 부른다. 정의에 file이 있으면 먼저 불러온다.
+ *
+ * @param string|null $key 업체 키(생략하면 기본환경설정 값)
+ * @param string $hook 정의 키
+ * @param array $args 인자
+ * @param mixed $default 업체나 함수가 없을 때 돌려줄 값
+ * @return mixed
+ */
+function g5_sms_provider_call($key, $hook, $args = array(), $default = null)
+{
+    $provider = g5_sms_provider($key);
+
+    if ($provider === null || empty($provider[$hook])) {
+        return $default;
+    }
+
+    if (!empty($provider['file']) && is_string($provider['file'])) {
+        include_once($provider['file']);
+    }
+
+    if (!is_callable($provider[$hook])) {
+        return $default;
+    }
+
+    return call_user_func_array($provider[$hook], $args);
+}
+
+/**
+ * 공통 발송 함수(lib/sms.lib.php의 g5_sms_send)로 보내는 문자 업체 목록.
+ *
+ * @return array cf_sms_use 값 => 업체 이름
+ */
+function g5_sms_api_providers()
+{
+    $list = array();
+
+    foreach (g5_sms_provider_registry() as $key => $provider) {
+        $list[$key] = $provider['name'];
+    }
+
+    return $list;
+}
+
+/**
+ * 등록된 문자 업체인지 확인한다.
+ *
+ * @param string|null $provider 생략하면 기본환경설정 값
+ * @return bool
+ */
+function g5_sms_is_api_provider($provider = null)
+{
+    return g5_sms_provider($provider) !== null;
+}
+
+/**
+ * 문자 업체 이름(관리자 안내 문구용).
+ *
+ * @param string|null $provider 생략하면 기본환경설정 값
+ * @return string
+ */
+function g5_sms_provider_name($provider = null)
+{
+    $definition = g5_sms_provider($provider);
+
+    return $definition !== null ? $definition['name'] : '문자 업체';
+}
+
+/**
+ * fields로 정의한 업체의 저장된 계정 설정(cf_sms_provider_config의 업체 항목).
+ *
+ * @param string|null $key 업체 키(생략하면 기본환경설정 값)
+ * @return array 항목 이름 => 값
+ */
+function g5_sms_provider_config($key = null)
+{
+    global $config;
+
+    if ($key === null) {
+        $key = isset($config['cf_sms_use']) ? $config['cf_sms_use'] : '';
+    }
+
+    $all = (isset($config['cf_sms_provider_config']) && $config['cf_sms_provider_config'] !== '') ? json_decode($config['cf_sms_provider_config'], true) : array();
+
+    return (is_array($all) && isset($all[$key]) && is_array($all[$key])) ? $all[$key] : array();
+}
+
+/**
+ * 문자 업체의 계정 설정이 있어 발송을 시도할 수 있는지 확인한다.
+ *
+ * @param string|null $key 업체 키(생략하면 기본환경설정 값)
+ * @return bool
+ */
+function g5_sms_provider_is_configured($key = null)
+{
+    $provider = g5_sms_provider($key);
+
+    if ($provider === null) {
+        return false;
+    }
+
+    if (!empty($provider['is_configured'])) {
+        return (bool) g5_sms_provider_call($key, 'is_configured', array(), false);
+    }
+
+    $values = g5_sms_provider_config($key);
+    foreach (isset($provider['fields']) && is_array($provider['fields']) ? $provider['fields'] : array() as $name => $field) {
+        if (!empty($field['required']) && (!isset($values[$name]) || (string) $values[$name] === '')) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * 선택한 문자 업체의 계정 설정이 있어 발송을 시도할 수 있는지 확인한다.
+ * 잔액 부족 등은 발송 응답으로만 알 수 있다.
+ *
+ * @param string $is_type 호출 지점 구분(사용하지 않음, 호환용)
+ * @return bool
+ */
+function is_sms_send($is_type=''){
+    return g5_sms_provider_is_configured();
 }
 
 function is_use_email_certify(){
