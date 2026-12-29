@@ -5,7 +5,7 @@ SMS 발송 업체로 솔라피(SOLAPI)를 선택하면 솔라피 메시지 API�
 ## 설정
 
 1. 관리자 > DB업그레이드를 실행해 `20261217_004_sms_provider_config` 마이그레이션을 적용합니다. 계정 값을 저장할 `cf_sms_provider_config` 컬럼이 생깁니다. 솔라피 전용 컬럼은 없습니다.
-2. 솔라피 콘솔(https://console.solapi.com)에서 다음을 준비합니다.
+2. 솔라피 콘솔(https://console.solapi.com)에서 다음을 준비합니다. 아직 가입하지 않았다면 SMS 사용에서 솔라피를 고른 뒤 옆에 나오는 [솔라피 가입하기] 버튼으로 솔라피 홈페이지를 열 수 있습니다.
    - [개발] > [API Key]에서 API Key와 API Secret을 만듭니다. 키마다 권한이 따로 있으므로 쓰는 기능의 권한을 켭니다. 권한이 없으면 `이 API Key 에는 … 권한이 없습니다.(코드 Forbidden)`로 실패합니다.
      - 문자 발송: `message:write`, `message:send-sms`, `message:send-lms`
      - 알림톡 발송: `message:send-ata`(대체 문자를 쓰면 위 문자 권한도 필요)

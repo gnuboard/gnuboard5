@@ -249,6 +249,18 @@ verify(strpos($html, 'sms_provider_config_delete[dummysms][secret]') !== false, 
 verify(preg_match('/<tr class="sms_provider_fld dummysms_provider_fld">/', $html) === 1, '선택한 업체 행은 보임');
 verify(preg_match('/<tr class="aligo_setting sms_provider_fld aligo_provider_fld" style="display:none">/', $html) === 1, '선택하지 않은 업체 행은 숨김');
 verify(substr_count($html, 'dummysms_provider_fld') === 3, '필드 정의 업체 항목 3개 출력');
+foreach (array('aligo' => 'https://smartsms.aligo.in/', 'bizppurio' => 'https://sir.kr/services/message/bizppurio', 'solapi' => 'https://solapi.com/') as $key => $url) {
+    verify(strpos($html, '<a href="'.$url.'" target="_blank" rel="noopener" class="btn_frmline sms_provider_fld '.$key.'_provider_fld" style="display:none">'.g5_sms_provider($key)['name'].' 가입하기</a>') !== false, $key.' 가입 링크는 고르기 전까지 숨김');
+}
+verify(substr_count($html, '가입하기</a>') === 3, '가입 주소가 없는 업체는 버튼 없음');
+g5_sms_register_provider('dummysms', array('signup_url' => 'javascript:alert(1)') + g5_sms_provider('dummysms'));
+ob_start();
+include $root.'/adm/sms_provider_rows.inc.php';
+verify(strpos(ob_get_clean(), 'javascript:alert') === false, 'http(s)가 아닌 가입 주소는 출력하지 않음');
+g5_sms_register_provider('dummysms', array('signup_url' => 'https://example.com/?a=1&b="x') + g5_sms_provider('dummysms'));
+ob_start();
+include $root.'/adm/sms_provider_rows.inc.php';
+verify(preg_match('#<a href="https://example\.com/\?a=1[^"]*" target="_blank" rel="noopener" class="btn_frmline sms_provider_fld dummysms_provider_fld">더미문자 가입하기</a>#', ob_get_clean()) === 1, '선택한 업체의 가입 링크 표시와 이스케이프');
 
 verify(strpos($html, 'name="sms_provider_config[solapi][api_key]" value="NCSKEY"') !== false && strpos($html, 'SOLSECRET') === false, '솔라피 항목 출력, API Secret은 숨김');
 
