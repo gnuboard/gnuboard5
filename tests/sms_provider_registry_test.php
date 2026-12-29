@@ -105,7 +105,7 @@ function __return_true_dummy() { return true; }
 verify(g5_sms_register_provider('dummybad', array('name' => '더미오류', 'send' => 'dummybad_send', 'is_configured' => '__return_true_dummy')), '오류 응답 업체 등록');
 
 $list = g5_sms_api_providers();
-verify(array_slice(array_keys($list), 0, 2) === array('aligo', 'bizppurio'), '기본 업체가 목록 앞에 유지');
+verify(array_slice(array_keys($list), 0, 3) === array('aligo', 'bizppurio', 'solapi'), '기본 업체가 목록 앞에 유지');
 verify(isset($list['dummysms']) && $list['dummysms'] === '더미문자', '등록 업체가 목록에 표시');
 verify(in_array('dummysms', g5_sms_providers(), true) && in_array('', g5_sms_providers(), true), '관리자 선택값에 등록 업체와 사용안함 포함');
 verify(g5_sms_is_api_provider('dummysms') && !g5_sms_is_api_provider('unknown') && !g5_sms_is_api_provider('nosend'), '등록 업체만 문자 업체로 인정');
@@ -147,6 +147,9 @@ verify($r['success'] && $r['code'] === '1', '데모 사이트는 업체 정의�
 $config['cf_sms_use'] = 'bizppurio';
 $r = g5_sms_send('01012345678', '0212345678', '본문');
 verify($r['code'] === '1000', '데모 사이트 성공 코드(비즈뿌리오)');
+$config['cf_sms_use'] = 'solapi';
+$r = g5_sms_send('01012345678', '0212345678', '본문');
+verify($r['code'] === '2000', '데모 사이트 성공 코드(솔라피)');
 unset($g5['sms5_demo_send']);
 
 // 4. 알림톡 지원 여부·버튼 유형
@@ -233,7 +236,7 @@ verify(!g5_sms_provider_has('dummysms', 'alimtalk_templates') && g5_sms_provider
 
 // 9. 관리자 설정 화면 행
 $config['cf_sms_use'] = 'dummysms';
-$config['cf_sms_provider_config'] = json_encode(array('dummysms' => array('account' => 'a"<b>', 'secret' => 'TOPSECRET')));
+$config['cf_sms_provider_config'] = json_encode(array('dummysms' => array('account' => 'a"<b>', 'secret' => 'TOPSECRET'), 'solapi' => array('api_key' => 'NCSKEY', 'api_secret' => 'SOLSECRET')));
 $config += array('cf_aligo_user_id' => '', 'cf_aligo_api_key' => '', 'cf_bizppurio_account' => '', 'cf_bizppurio_password' => '');
 $_SERVER['SERVER_ADDR'] = '127.0.0.1';
 ob_start();
@@ -246,6 +249,8 @@ verify(strpos($html, 'sms_provider_config_delete[dummysms][secret]') !== false, 
 verify(preg_match('/<tr class="sms_provider_fld dummysms_provider_fld">/', $html) === 1, '선택한 업체 행은 보임');
 verify(preg_match('/<tr class="aligo_setting sms_provider_fld aligo_provider_fld" style="display:none">/', $html) === 1, '선택하지 않은 업체 행은 숨김');
 verify(substr_count($html, 'dummysms_provider_fld') === 3, '필드 정의 업체 항목 3개 출력');
+
+verify(strpos($html, 'name="sms_provider_config[solapi][api_key]" value="NCSKEY"') !== false && strpos($html, 'SOLSECRET') === false, '솔라피 항목 출력, API Secret은 숨김');
 
 // 오래 걸리는 발송 준비: 창을 닫아도 계속, 시간 제한 해제, 세션 잠금 해제
 verify(session_status() === PHP_SESSION_ACTIVE, '시험 세션 시작');

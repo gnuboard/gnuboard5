@@ -5190,7 +5190,7 @@ function get_head_title($title){
  *
  * 문자 업체는 업체 정의 배열로 등록한다. 공통 코드(발송·관리자 화면·설정 저장·알림톡)는 등록된 업체만 보고 동작하므로
  * 새 업체는 extend/ 파일에서 g5_sms_register_provider()를 호출해 붙인다(docs/sms-provider.md).
- * 알리고·비즈뿌리오·아이코드도 같은 형식으로 g5_sms_builtin_providers()에 정의되어 있다.
+ * 알리고·비즈뿌리오·솔라피·아이코드도 같은 형식으로 g5_sms_builtin_providers()에 정의되어 있다.
  *
  * 업체 정의 키
  * - name(필수): 관리자 화면에 보일 이름
@@ -5244,6 +5244,24 @@ function g5_sms_builtin_providers()
             'alimtalk' => true,
             'booking_check' => 'bizppurio_booking_check',
             'remain' => 'bizppurio_remain_text',
+        ),
+        'solapi' => array(
+            'name' => '솔라피',
+            'file' => G5_LIB_PATH.'/sms.lib.php',
+            'send' => 'solapi_send',
+            'is_configured' => 'solapi_is_configured',
+            'fields' => array(
+                'api_key' => array('label' => '솔라피 API Key', 'type' => 'text', 'required' => true, 'maxlength' => 100,
+                    'help' => '솔라피 콘솔의 [개발] > [API Key]에서 만든 API Key를 입력합니다. 문자 발송 외에 알림톡은 kakao:read, 잔액 표시는 cash:read 권한이 필요합니다. 발신번호는 솔라피에 사전 등록된 번호여야 합니다.'),
+                'api_secret' => array('label' => '솔라피 API Secret', 'type' => 'password', 'required' => true, 'maxlength' => 255,
+                    'help' => 'API Key와 함께 발급된 API Secret을 입력합니다.'),
+            ),
+            'success_code' => '2000',
+            'alimtalk' => true,
+            'button_types' => array('WL', 'AL', 'DS', 'BK', 'MD', 'BC', 'BT', 'AC'),
+            'remain' => 'solapi_remain_text',
+            'alimtalk_profiles' => 'solapi_alimtalk_profiles',
+            'alimtalk_templates' => 'solapi_alimtalk_remote_templates',
         ),
         // 아이코드는 문자 전용이다. alimtalk을 정의하지 않아 알림톡 설정과 발송이 모두 막힌다.
         'icode' => array(

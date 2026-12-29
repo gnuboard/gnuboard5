@@ -174,7 +174,7 @@ function alimtalk_admin_var_list($names)
         <tr>
             <th scope="row"><label for="cf_alimtalk_senderkey">발신 프로필 키</label></th>
             <td>
-                <?php echo help($provider_name."에 카카오톡 채널을 발신 프로필로 등록하면 받는 발신 프로필 키(senderkey)를 입력합니다. 비우면 알림톡을 쓰지 않고 모두 문자로 보냅니다."); ?>
+                <?php echo help($provider_name."에 카카오톡 채널을 발신 프로필로 등록하면 받는 발신 프로필 키(senderkey, 솔라피는 채널 ID)를 입력합니다. 비우면 알림톡을 쓰지 않고 모두 문자로 보냅니다."); ?>
                 <input type="text" name="cf_alimtalk_senderkey" value="<?php echo alimtalk_admin_value($config['cf_alimtalk_senderkey']); ?>" id="cf_alimtalk_senderkey" class="frm_input" size="50" maxlength="100" autocomplete="off">
                 <?php
                 if ($can_list_profiles) {

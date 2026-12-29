@@ -135,7 +135,7 @@ $before = count(requests());
 $r = g5_sms_send('01012345678', '0212345678', '데모', array('alimtalk_event' => 'member_register', 'alimtalk_vars' => array('이름' => '홍')));
 verify($r['success'] && $r['code'] === '00' && $r['type'] === 'sms' && count(requests()) === $before, '데모는 보내지 않고 문자로 기록');
 unset($g5['sms5_demo_send']);
-foreach (array('aligo', 'bizppurio') as $p) verify(g5_sms_provider_has($p, 'alimtalk'), $p.' 알림톡은 그대로');
+foreach (array('aligo', 'bizppurio', 'solapi') as $p) verify(g5_sms_provider_has($p, 'alimtalk'), $p.' 알림톡은 그대로');
 foreach (array('alimtalk_update.php', 'alimtalk_template_form.php', 'alimtalk_template_update.php') as $f) {
     $body = file_get_contents($root.'/adm/sms_admin/'.$f);
     $guard = strpos($body, "if (!g5_sms_provider_has(null, 'alimtalk')) {\n    alert(");
