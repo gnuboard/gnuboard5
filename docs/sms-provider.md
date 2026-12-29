@@ -51,6 +51,7 @@ function mycompany_sms_send($recv, $send, $message, $options)
 |---|---|---|
 | `name` | 필수 | 관리자 화면에 보일 업체 이름 |
 | `send` | 필수 | 발송 함수 `function($recv, $send, $message, $options)` |
+| `signup_url` | | 업체 가입·안내 페이지 주소(`http`, `https`). SMS 사용에서 업체를 고르면 옆에 [가입하기] 버튼이 나온다 |
 | `file` | | 함수를 부르기 전에 불러올 파일 |
 | `fields` | | 계정 설정 항목. 값은 `g5_sms_provider_config('업체 키')`로 읽는다 |
 | `config_rows`, `config_sql` | | `fields` 대신 직접 만든 설정 화면 파일과 저장 SQL 조각 함수(알리고·비즈뿌리오·아이코드가 쓴다) |

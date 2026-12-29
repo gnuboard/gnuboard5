@@ -5195,6 +5195,7 @@ function get_head_title($title){
  * 업체 정의 키
  * - name(필수): 관리자 화면에 보일 이름
  * - send(필수): function($recv, $send, $message, $options) 발송 함수. 반환값은 g5_sms_send()와 같은 배열
+ * - signup_url: 관리자 설정 화면에 [가입하기] 버튼으로 보여 줄 업체 가입·안내 페이지 주소(http, https)
  * - file: 함수를 부르기 전에 include_once할 파일
  * - fields: 계정 설정 항목. 항목 이름 => array('label', 'type'(text|password), 'help', 'required', 'maxlength')
  *           값은 cf_sms_provider_config(JSON)에 업체별로 저장되며 g5_sms_provider_config()로 읽는다.
@@ -5220,6 +5221,7 @@ function g5_sms_builtin_providers()
     return array(
         'aligo' => array(
             'name' => '알리고',
+            'signup_url' => 'https://smartsms.aligo.in/',
             'file' => G5_LIB_PATH.'/sms.lib.php',
             'send' => 'aligo_send',
             'is_configured' => 'aligo_is_configured',
@@ -5235,6 +5237,7 @@ function g5_sms_builtin_providers()
         ),
         'bizppurio' => array(
             'name' => '비즈뿌리오',
+            'signup_url' => 'https://sir.kr/services/message/bizppurio',
             'file' => G5_LIB_PATH.'/sms.lib.php',
             'send' => 'bizppurio_send',
             'is_configured' => 'bizppurio_is_configured',
@@ -5247,6 +5250,7 @@ function g5_sms_builtin_providers()
         ),
         'solapi' => array(
             'name' => '솔라피',
+            'signup_url' => 'https://solapi.com/',
             'file' => G5_LIB_PATH.'/sms.lib.php',
             'send' => 'solapi_send',
             'is_configured' => 'solapi_is_configured',
