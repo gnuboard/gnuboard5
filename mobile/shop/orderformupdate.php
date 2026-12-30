@@ -377,6 +377,8 @@ $od_tno    = '';
 // 무통장 요청에 넣은 tno·pg_price·od[od_id]로 자동취소가 실행되지 않게 한다. (KVE-2026-3784)
 $tno = $pg_price = $app_no = $od_app_no = $od_receipt_time = '';
 $od = $pp = array();
+// 가상계좌로 승인되었는지는 PG 응답으로만 정한다. 입금 전 가상계좌를 카드 등 다른 결제수단의 입금 완료로 저장하지 않기 위해 쓴다.
+$pg_is_vbank = false;
 
 // PG사의 가상계좌 또는 계좌이체의 자동 현금영수증 초기배열값
 $pg_receipt_infos = array(
@@ -604,6 +606,15 @@ $od_kcp_site_cd = ($od_pg === 'kcp' && isset($g_conf_site_cd))
 // LG 통보는 결제 당시 서버에서 구성한 운영/테스트 MID와 대조한다.
 $od_lg_mid = ($od_pg === 'lg' && isset($LGD_MID))
     ? sql_escape_string($LGD_MID) : '';
+
+// 입금 전인 가상계좌 결제를 다른 결제수단의 주문에 쓰지 못하게 한다.
+if($tno && $pg_is_vbank && $od_settle_case !== '가상계좌') {
+    $cancel_msg = '결제수단 불일치';
+    include G5_SHOP_PATH.'/cancel_pg.inc.php';
+
+    if(function_exists('add_order_post_log')) add_order_post_log($cancel_msg);
+    alert("선택한 결제수단과 승인된 결제수단이 일치하지 않아 주문을 중단했습니다.\\n발급된 가상계좌에는 입금하지 마십시오.", G5_SHOP_URL);
+}
 
 // 주문금액과 결제금액이 일치하는지 체크
 if($tno) {

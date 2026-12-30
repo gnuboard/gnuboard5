@@ -454,7 +454,7 @@ function aligo_alimtalk_build_request($recv, $send, $message, $options = array()
  * @param string $send 발신번호(대체 문자용, 알리고에 등록된 번호)
  * @param string $message 대체 문자 본문
  * @param array $options aligo_alimtalk_build_request() 참고
- * @return array success, code, message, description, messagekey(mid), refkey, type(at)
+ * @return array success, code, message, description, messagekey(mid), refkey, type(at), rejected(접수를 거부했으면 true)
  */
 function aligo_alimtalk_send($recv, $send, $message, $options)
 {
@@ -485,6 +485,7 @@ function aligo_alimtalk_send($recv, $send, $message, $options)
         $request = aligo_alimtalk_build_request($recv, $send, $message, $options);
         if ($request === null) {
             $result['code'] = 'E_AT_BUTTON';
+            $result['rejected'] = true;
         }
     }
 
@@ -509,6 +510,9 @@ function aligo_alimtalk_send($recv, $send, $message, $options)
         // 수신번호 1건을 보냈으므로 정상 접수 건수가 0이면 실패로 본다.
         if ($result['code'] === G5_ALIGO_AT_SUCCESS_CODE && isset($info['scnt']) && (int) $info['scnt'] < 1) {
             $result['code'] = 'E_RECEIVER';
+        } elseif ($response['status'] < 500 && $result['code'] !== 'E_RESPONSE' && $result['code'] !== G5_ALIGO_AT_SUCCESS_CODE) {
+            // 알리고가 오류 코드로 접수를 거부했다. 대체 문자(failover)도 나가지 않는다.
+            $result['rejected'] = true;
         }
     }
 

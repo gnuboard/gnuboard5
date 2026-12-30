@@ -99,7 +99,8 @@ if($cancelFlag == "true")
         sql_query($sql, false);
     }
     
-    $ini_paymethod = get_type_inicis_paymethod($od_settle_case);
+    // 결제수단이 주문서와 다르게 가상계좌로 승인된 거래는 가상계좌 채번취소로 보낸다.
+    $ini_paymethod = get_type_inicis_paymethod((isset($pg_is_vbank) && $pg_is_vbank === true) ? '가상계좌' : $od_settle_case);
 
     if ($ini_paymethod){
         $args = array(

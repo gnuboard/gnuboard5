@@ -377,16 +377,22 @@ elseif($TOSS_STATUS == "WAITING_FOR_DEPOSIT")
             $sms_messages[] = array('recv' => $receive_number, 'send' => $send_number, 'cont' => $sms_message, 'options' => $sms_options);
             
             // SMS 발송 처리
+            $sms_result = null;
             if(g5_sms_is_api_provider()) {
                 include_once(G5_LIB_PATH.'/sms.lib.php');
 
                 for($s=0; $s<count($sms_messages); $s++) {
-                    g5_sms_send($sms_messages[$s]['recv'], $sms_messages[$s]['send'], $sms_messages[$s]['cont'], isset($sms_messages[$s]['options']) ? $sms_messages[$s]['options'] : array());
+                    $sms_result = g5_sms_send($sms_messages[$s]['recv'], $sms_messages[$s]['send'], $sms_messages[$s]['cont'], isset($sms_messages[$s]['options']) ? $sms_messages[$s]['options'] : array());
                 }
             }
             
             // SMS 발송 로그 기록
-            write_toss_log("가상계좌 재입금 안내 SMS 발송 완료", $TOSS_ORDERID, "SMS_SENT");
+            if ($sms_result && $sms_result['success']) {
+                $sms_log = isset($sms_result['alimtalk_code']) ? ' (알림톡 대신 문자: '.$sms_result['alimtalk_message'].')' : '';
+                write_toss_log("가상계좌 재입금 안내 발송 접수".$sms_log, $TOSS_ORDERID, "SMS_SENT");
+            } else if ($sms_result) {
+                write_toss_log("가상계좌 재입금 안내 발송 실패: ".$sms_result['message']." [".$sms_result['code']."]", $TOSS_ORDERID, "SMS_FAILED");
+            }
         }
     }
 }

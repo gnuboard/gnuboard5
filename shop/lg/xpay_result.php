@@ -91,6 +91,7 @@ if ($xpay->TX()) {
         $app_no = $od_app_no = $xpay->Response('LGD_FINANCEAUTHNUM',0);
         $card_name       = $xpay->Response('LGD_FINANCENAME',0);
         $pay_type        = $xpay->Response('LGD_PAYTYPE',0);
+        $pg_is_vbank     = $pay_type === 'SC0040'; // 가상계좌
         $escw_yn         = $xpay->Response('LGD_ESCROWYN',0);
     } else {
         //최종결제요청 결과 실패 DB처리

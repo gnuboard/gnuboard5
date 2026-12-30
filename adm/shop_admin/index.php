@@ -284,6 +284,11 @@ function get_max_value($arr)
             if (g5_sms_is_api_provider()) {
                 $sms_remain_text = (string) g5_sms_provider_call(null, 'remain', array(), g5_sms_provider_name().' 사이트에서 확인');
             }
+
+            // 최근 7일 동안 접수되지 않은 자동 알림(DB업그레이드 전이면 표시하지 않는다)
+            include_once(G5_LIB_PATH.'/sms.lib.php');
+            $sms_failure = sql_fetch(" select count(*) as cnt from `".g5_sms_failure_table()."` where sf_status <> 'fallback' and sf_datetime >= '".date('Y-m-d H:i:s', G5_SERVER_TIME - 86400 * 7)."' ", false);
+            $sms_failure_count = $sms_failure ? (int) $sms_failure['cnt'] : 0;
             ?>
             <div id="sidx_stock" class="tbl_head01 tbl_wrap">
                 <table>
@@ -298,7 +303,7 @@ function get_max_value($arr)
                 <tr>
                     <td class="td_num2"><a href="./itemstocklist.php"><?php echo number_format($item_noti); ?></a></td>
                     <td class="td_num2"><a href="./optionstocklist.php"><?php echo number_format($option_noti); ?></a></td>
-                    <td class="td_price"><?php echo $sms_remain_text; ?></td>
+                    <td class="td_price"><?php echo $sms_remain_text; ?><?php if ($sms_failure_count) { ?><br><a href="<?php echo G5_SMS5_ADMIN_URL; ?>/failure_list.php">최근 7일 발송 실패 <?php echo number_format($sms_failure_count); ?>건</a><?php } ?></td>
                 </tr>
                 </tbody>
                 </table>

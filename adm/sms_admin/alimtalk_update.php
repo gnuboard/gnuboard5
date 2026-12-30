@@ -63,7 +63,8 @@ if (!$alimtalk) {
 }
 
 $fallback = '[테스트] '.$events[$test_event]['label'].' 알림톡 대체 문자입니다.';
-$result = g5_sms_send($test_hp, $send_number, $fallback, array('alimtalk' => $alimtalk));
+// 알림톡이 거부된 이유를 화면에 그대로 보여 주기 위해 문자로 다시 보내지 않는다.
+$result = g5_sms_send($test_hp, $send_number, $fallback, array('alimtalk' => $alimtalk, 'alimtalk_fallback' => false, 'log_failure' => false));
 
 $msg = $result['success']
     ? '알림톡 발송 요청이 접수되었습니다. 도달 결과는 '.g5_sms_provider_name().' 사이트에서 확인해 주세요.'

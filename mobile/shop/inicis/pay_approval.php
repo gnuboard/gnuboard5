@@ -13,6 +13,7 @@ try {
 // 세션 초기화
 set_session('P_TID',  '');
 set_session('P_AMT',  '');
+set_session('P_TYPE', '');
 set_session('P_HASH', '');
 
 $oid  = isset($_REQUEST['P_NOTI']) ? trim($_REQUEST['P_NOTI']) : '';
@@ -135,6 +136,7 @@ if($p_status !== '00') {
     $hash = md5($PAY['P_TID'].$PAY['P_MID'].$PAY['P_AMT']);
     set_session('P_TID',  $PAY['P_TID']);
     set_session('P_AMT',  $PAY['P_AMT']);
+    set_session('P_TYPE', isset($PAY['P_TYPE']) ? $PAY['P_TYPE'] : '');
     set_session('P_HASH', $hash);
 }
 

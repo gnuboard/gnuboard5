@@ -33,6 +33,8 @@ for ($i = 0; $i < 50; $i++) {
 }
 
 define('_GNUBOARD_', true);
+define('G5_TABLE_PREFIX', 'g5_');
+function sql_insert_id() { return 0; }
 define('G5_LIB_PATH', $root.'/lib');
 define('G5_TIME_YMDHIS', date('Y-m-d H:i:s'));
 define('G5_ALIGO_API_URL', 'http://127.0.0.1:'.$port);
@@ -341,7 +343,10 @@ $config['cf_alimtalk_senderkey'] = 'sk1234567890';
 
 stub_set('mode', 'at_no_point');
 $r = g5_sms_send('01012345678', '0212345678', 'x', array('alimtalk_event' => 'shop_order', 'alimtalk_vars' => $vars));
-verify(!$r['success'] && $r['code'] === '-99' && $r['message'] === '포인트가 부족합니다.(코드 -99)', 'alimtalk failure message');
+verify($r['success'] && $r['type'] === 'sms' && $r['alimtalk_code'] === '-99' && $r['alimtalk_message'] === '포인트가 부족합니다.(코드 -99)', 'rejected alimtalk is sent as sms');
+verify(last_request()['path'] === '/send/' && last_request()['post']['msg'] === 'x', 'fallback uses the sms text');
+$r = g5_sms_send('01012345678', '0212345678', 'x', array('alimtalk' => $at, 'alimtalk_fallback' => false));
+verify(!$r['success'] && $r['code'] === '-99' && $r['message'] === '포인트가 부족합니다.(코드 -99)' && $r['type'] === 'at', 'alimtalk failure message without fallback');
 stub_set('mode', 'at_receiver_error');
 $r = g5_sms_send('01012345678', '0212345678', 'x', array('alimtalk_event' => 'shop_order', 'alimtalk_vars' => $vars));
 verify(!$r['success'] && $r['code'] === 'E_RECEIVER', 'alimtalk receiver not accepted');

@@ -21,6 +21,12 @@ define('G5_ALIMTALK_BUTTON_MAX', 5);
 define('G5_ALIMTALK_BUTTON_NAME_MAX_CHARS', 28);
 define('G5_ALIMTALK_TEMPLATE_MAX', 100);
 
+// 자동 알림 발송 실패 기록 보관 일수(휴대폰번호가 들어 있어 기간이 지나면 지운다)
+define('G5_SMS_FAILURE_KEEP_DAYS', 90);
+
+// 발송 실패를 관리자에게 메일로 알리는 최소 간격(초)
+define('G5_SMS_FAILURE_MAIL_INTERVAL', 3600);
+
 /**
  * 관리자 화면에서 고를 수 있는 SMS 사용 값. 빈 값은 사용안함이다.
  *
@@ -125,22 +131,29 @@ function g5_sms_cut_bytes($str, $max_bytes)
  * 알림톡 설정(발신 프로필 키)이 있고 $options['alimtalk_event'] 알림에 템플릿이 있으면 알림톡으로 보낸다.
  * 이때 $message는 알림톡이 실패했을 때의 대체 문자(SMS/LMS) 본문이 된다.
  * 템플릿 변수를 채우지 못하는 등 알림톡을 만들 수 없으면 $message를 문자로 보낸다.
+ * 업체가 알림톡 접수를 거부했다고 알려 주면(결과의 rejected) $message를 문자로 한 번 더 보낸다.
+ * 응답을 받지 못한 경우는 이미 접수되었을 수 있으므로 다시 보내지 않는다.
+ *
+ * 실패와 문자로 대신 보낸 내역은 g5_sms_log_failure()로 남긴다.
  *
  * @param string $recv 수신번호
  * @param string $send 발신번호
  * @param string $message UTF-8 본문
  * @param array $options subject(LMS 제목), allow_lms(기본값: 전송유형이 LMS인지), sendtime(unixtime), refkey,
- *                       alimtalk_event(g5_alimtalk_events()의 키), alimtalk_vars(변수 이름 => 값)
- * @return array success(bool), code, message(관리자용 문구), messagekey, refkey, type
+ *                       alimtalk_event(g5_alimtalk_events()의 키), alimtalk_vars(변수 이름 => 값),
+ *                       alimtalk_fallback(false면 알림톡이 거부되어도 문자로 다시 보내지 않는다),
+ *                       log_failure(false면 실패를 기록하지 않는다. 결과를 직접 보여 주거나 기록하는 화면용)
+ * @return array success(bool), code, message(관리자용 문구), messagekey, refkey, type,
+ *               alimtalk_code·alimtalk_message(알림톡 대신 문자로 보낸 이유. 해당할 때만)
  */
 function g5_sms_send($recv, $send, $message, $options = array())
 {
     global $config, $g5;
 
     $provider = isset($config['cf_sms_use']) ? $config['cf_sms_use'] : '';
+    $alimtalk_error = '';
 
     if (g5_sms_provider_has($provider, 'alimtalk') && !empty($options['alimtalk_event']) && empty($options['alimtalk'])) {
-        $alimtalk_error = '';
         $alimtalk_vars = array();
         if (isset($options['alimtalk_vars']) && is_array($options['alimtalk_vars'])) {
             // 호출 지점의 값은 대부분 입력값(addslashes 된 값)이다. 알림톡 본문에 \'가 남지 않게 푼다.
@@ -188,22 +201,253 @@ function g5_sms_send($recv, $send, $message, $options = array())
         unset($options['alimtalk']);
     }
 
+    $result = g5_sms_provider_send($provider, $recv, $send, $message, $options);
+
+    if ($alimtalk_error !== '') {
+        $result['alimtalk_code'] = 'E_AT_BUILD';
+        $result['alimtalk_message'] = $alimtalk_error;
+    } elseif (!$result['success'] && !empty($result['rejected']) && !empty($options['alimtalk'])
+        && (!isset($options['alimtalk_fallback']) || $options['alimtalk_fallback'])
+        && (!isset($options['alimtalk']['resend']) || $options['alimtalk']['resend'])
+        && trim((string) $message) !== '') {
+        // 업체가 알림톡을 접수하지 않으면 업체의 대체 발송도 실행되지 않는다. 기존 문자 문구로 직접 보낸다.
+        $rejected = $result;
+        $text_options = $options;
+        unset($text_options['alimtalk'], $text_options['refkey']);
+
+        $result = g5_sms_provider_send($provider, $recv, $send, $message, $text_options);
+        $result['alimtalk_code'] = $rejected['code'];
+        $result['alimtalk_message'] = $rejected['message'];
+    }
+
+    if (!isset($options['log_failure']) || $options['log_failure']) {
+        g5_sms_log_failure($result, $recv, $options, $provider);
+    }
+
+    return $result;
+}
+
+/**
+ * 업체 발송 함수를 한 번 부르고 결과 형식을 맞춘다. 부를 때마다 g5_sms_send_after 훅을 실행한다.
+ *
+ * @param string $provider 업체 키
+ * @param string $recv
+ * @param string $send
+ * @param string $message
+ * @param array $options
+ * @return array g5_sms_send()와 같은 결과
+ */
+function g5_sms_provider_send($provider, $recv, $send, $message, $options)
+{
     $result = g5_sms_provider_call($provider, 'send', array($recv, $send, $message, $options), null);
     if (!is_array($result) || !isset($result['success'])) {
         $result = array(
             'success' => false,
             'code' => 'E_PROVIDER',
             'message' => g5_sms_provider_name($provider).' 발송 함수가 올바른 결과를 돌려주지 않았습니다.',
-            'description' => '',
-            'messagekey' => '',
-            'refkey' => '',
-            'type' => '',
         );
     }
+    $result += array('code' => '', 'message' => '', 'description' => '', 'messagekey' => '', 'refkey' => '', 'type' => '');
 
     run_event('g5_sms_send_after', $result, $recv, $send, $message, $options, $provider);
 
     return $result;
+}
+
+/**
+ * 발송 실패 기록 테이블 이름.
+ *
+ * @return string
+ */
+function g5_sms_failure_table()
+{
+    return G5_TABLE_PREFIX.'sms_failure';
+}
+
+/**
+ * 발송 결과의 기록 상태를 정한다.
+ *
+ * @param array $result g5_sms_send()의 결과
+ * @return string failed(실패), unknown(응답을 받지 못해 접수 여부를 모름), fallback(알림톡 대신 문자로 접수), ''(기록할 것 없음)
+ */
+function g5_sms_failure_status($result)
+{
+    if (!empty($result['success'])) {
+        return isset($result['alimtalk_code']) ? 'fallback' : '';
+    }
+
+    return in_array((string) $result['code'], array('E_HTTP', 'E_RESPONSE'), true) ? 'unknown' : 'failed';
+}
+
+/**
+ * 발송 실패와 알림톡 대신 문자로 보낸 내역을 남긴다.
+ *
+ * 기록하지 못해도 주문·가입 처리를 막지 않는다. 휴대폰번호가 들어 있으므로 보관 기간이 지난 기록은 새 기록을 남길 때 지운다.
+ * 본문은 저장하지 않는다.
+ *
+ * @param array $result g5_sms_send()의 결과
+ * @param string $recv 수신번호
+ * @param array $options g5_sms_send()의 옵션
+ * @param string $provider 업체 키
+ * @return void
+ */
+function g5_sms_log_failure($result, $recv, $options, $provider)
+{
+    $status = g5_sms_failure_status($result);
+    if ($status === '') {
+        return;
+    }
+
+    $code = (string) $result['code'];
+    $message = (string) $result['message'];
+    if ($status === 'fallback') {
+        $code = (string) $result['alimtalk_code'];
+        $message = (string) $result['alimtalk_message'];
+    } elseif (isset($result['alimtalk_code'])) {
+        $message .= ' / 알림톡: '.$result['alimtalk_message'];
+    }
+
+    $ref = '';
+    foreach (array('주문번호', '번호', '회원아이디') as $name) {
+        if (isset($options['alimtalk_vars'][$name]) && is_scalar($options['alimtalk_vars'][$name])) {
+            $ref = stripslashes((string) $options['alimtalk_vars'][$name]);
+            break;
+        }
+    }
+
+    $values = array(
+        'sf_datetime' => G5_TIME_YMDHIS,
+        'sf_status' => $status,
+        'sf_provider' => g5_sms_cut_chars($provider, 30),
+        'sf_event' => g5_sms_cut_chars(isset($options['alimtalk_event']) ? $options['alimtalk_event'] : '', 50),
+        'sf_ref' => g5_sms_cut_chars($ref, 50),
+        'sf_type' => g5_sms_cut_chars($result['type'], 10),
+        'sf_hp' => substr(preg_replace('/[^0-9]/', '', (string) $recv), 0, 20),
+        'sf_code' => g5_sms_cut_chars($code, 50),
+        'sf_message' => g5_sms_cut_chars($message, 255),
+    );
+    $set = array();
+    foreach ($values as $name => $value) {
+        $set[] = $name." = '".sql_real_escape_string($value)."'";
+    }
+
+    $table = g5_sms_failure_table();
+    // DB업그레이드 전이라 테이블이 없으면 기록하지 않고 넘어간다.
+    if (sql_query(" insert into `{$table}` set ".implode(', ', $set), false)) {
+        $sf_id = (int) sql_insert_id();
+        if ($status !== 'fallback') {
+            g5_sms_reserve_failure_mail($sf_id);
+        }
+
+        $limit = date('Y-m-d H:i:s', strtotime(G5_TIME_YMDHIS) - 86400 * (int) G5_SMS_FAILURE_KEEP_DAYS);
+        sql_query(" delete from `{$table}` where sf_datetime < '{$limit}' limit 100 ", false);
+    }
+}
+
+/**
+ * 발송 실패 메일을 받을 주소. g5_sms_failure_mail_to 필터로 바꾸거나 빈 값을 돌려주어 끌 수 있다.
+ *
+ * @return string
+ */
+function g5_sms_failure_mail_to()
+{
+    global $config;
+
+    if (empty($config['cf_email_use'])) {
+        return '';
+    }
+
+    return trim((string) run_replace('g5_sms_failure_mail_to', isset($config['cf_admin_email']) ? $config['cf_admin_email'] : ''));
+}
+
+/**
+ * 최근 알린 적이 없으면 이 실패를 알림 대상으로 표시하고, 요청 처리가 끝날 때 관리자에게 메일을 보내게 한다.
+ *
+ * 끝날 때 보내므로 한 요청에서 여러 건이 실패해도 메일 한 통에 건수가 모두 들어가고, 주문·가입 처리를 막지 않는다.
+ *
+ * @param int $sf_id
+ * @return void
+ */
+function g5_sms_reserve_failure_mail($sf_id)
+{
+    $sf_id = (int) $sf_id;
+    if ($sf_id < 1 || g5_sms_failure_mail_to() === '') {
+        return;
+    }
+
+    $table = g5_sms_failure_table();
+    $limit = date('Y-m-d H:i:s', strtotime(G5_TIME_YMDHIS) - (int) G5_SMS_FAILURE_MAIL_INTERVAL);
+    // 여러 요청이 동시에 실패해도 한 요청만 표시에 성공하도록 확인과 표시를 한 문장으로 처리한다.
+    $marked = sql_query(" update `{$table}` set sf_mail = '1'
+        where sf_id = '{$sf_id}'
+          and not exists ( select 1 from ( select sf_id from `{$table}` where sf_mail = '1' and sf_datetime > '{$limit}' limit 1 ) as recent ) ", false);
+
+    if ($marked && get_sql_affected_rows() > 0) {
+        register_shutdown_function('g5_sms_send_failure_mail', $sf_id);
+    }
+}
+
+/**
+ * 지난 알림 이후의 발송 실패 건수와 사유를 관리자에게 메일로 보낸다. 휴대폰번호와 주문번호는 넣지 않는다.
+ *
+ * @param int $sf_id 알림 대상으로 표시한 기록
+ * @return void
+ */
+function g5_sms_send_failure_mail($sf_id)
+{
+    global $config;
+
+    $sf_id = (int) $sf_id;
+    $to = g5_sms_failure_mail_to();
+    if ($to === '') {
+        return;
+    }
+
+    $table = g5_sms_failure_table();
+    $row = sql_fetch(" select max(sf_id) as sf_id from `{$table}` where sf_mail = '1' and sf_id < '{$sf_id}' ", false);
+    $where = " where sf_id > '".(isset($row['sf_id']) ? (int) $row['sf_id'] : 0)."' and sf_status in ('failed', 'unknown') ";
+    $row = sql_fetch(" select count(*) as cnt, min(sf_datetime) as first_time from `{$table}` {$where} ", false);
+    if (empty($row['cnt'])) {
+        return;
+    }
+    $count = number_format($row['cnt']);
+
+    $reasons = '';
+    $result = sql_query(" select sf_provider, sf_message, count(*) as cnt from `{$table}` {$where} group by sf_provider, sf_message order by cnt desc limit 5 ", false);
+    while ($result && $reason = sql_fetch_array($result)) {
+        // 업체가 돌려준 문구에 번호가 들어 있을 수 있다.
+        $message = preg_replace('/01[0-9][- ]?[0-9]{3,4}[- ]?[0-9]{4}/', '(번호 생략)', $reason['sf_message']);
+        $reasons .= '<li>['.htmlspecialchars(g5_sms_provider_name($reason['sf_provider']), ENT_QUOTES, 'UTF-8').'] '
+            .htmlspecialchars($message, ENT_QUOTES, 'UTF-8').' - '.number_format($reason['cnt']).'건</li>';
+    }
+
+    $menu = '관리자 &gt; SMS 관리 &gt; 자동 알림 실패내역';
+    // 접속 주소(Host 헤더)는 바꿔 보낼 수 있으므로 G5_DOMAIN이 있을 때만 링크를 넣는다.
+    $base_url = g5_security_mail_base_url();
+    if ($base_url) {
+        $url = rtrim($base_url, '/').'/'.G5_ADMIN_DIR.'/'.G5_SMS5_ADMIN_DIR.'/failure_list.php';
+        $menu = '<a href="'.htmlspecialchars($url, ENT_QUOTES, 'UTF-8').'">'.$menu.'</a>';
+    }
+
+    $content = '<p>'.$row['first_time'].' 이후 자동으로 보내는 문자·알림톡 '.$count.'건이 업체에 접수되지 않았거나 결과를 확인하지 못했습니다.</p>'
+        .'<ul>'.$reasons.'</ul>'
+        .'<p>받는 번호와 주문번호는 '.$menu.'에서 확인해 주세요.</p>'
+        .'<p>이 메일을 보낸 뒤 '.round(G5_SMS_FAILURE_MAIL_INTERVAL / 60).'분 동안은 실패가 더 생겨도 메일을 보내지 않습니다. 그동안의 실패는 다음 메일의 건수에 포함됩니다.</p>';
+
+    include_once(G5_LIB_PATH.'/mailer.lib.php');
+    mailer($config['cf_admin_email_name'], $config['cf_admin_email'], $to, '['.$config['cf_title'].'] 문자·알림톡 발송 실패 '.$count.'건', $content, 1);
+}
+
+/**
+ * DB 컬럼 길이에 맞춰 글자 수로 자른다. UTF-8이 아닌 값은 저장할 수 없으므로 비운다.
+ *
+ * @param string $str
+ * @param int $length
+ * @return string
+ */
+function g5_sms_cut_chars($str, $length)
+{
+    return preg_match('/^.{0,'.(int) $length.'}/us', (string) $str, $match) ? $match[0] : '';
 }
 
 /**
@@ -1175,7 +1419,8 @@ function g5_sms5_send_list($list, $reply, $message, $wr_no, $wr_renum, $sendtime
             $text = str_replace('{이름}', $row['bk_name'], $text);
         }
 
-        $result = g5_sms_send($row['bk_hp'], $reply, $text, array('sendtime' => $sendtime));
+        // 결과를 전송 내역(sms5_history)에 남기므로 자동 알림 실패 기록에는 넣지 않는다.
+        $result = g5_sms_send($row['bk_hp'], $reply, $text, array('sendtime' => $sendtime, 'log_failure' => false));
         $hp = get_hp($row['bk_hp'], 1);
 
         if ($result['success']) {

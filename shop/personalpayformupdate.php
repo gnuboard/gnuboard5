@@ -35,6 +35,9 @@ if($pp_id !== get_session('ss_personalpay_id') || $hash_data !== get_session('ss
 // 개인결제 정보 검증을 통과한 뒤에만 주문 세션을 설정한다.
 set_session('ss_order_id', $pp_id);
 
+// 가상계좌로 승인되었는지는 PG 응답으로만 정한다. 입금 전 가상계좌를 카드 등 다른 결제수단의 입금 완료로 저장하지 않기 위해 쓴다.
+$pg_is_vbank = false;
+
 // PG사의 가상계좌 또는 계좌이체의 자동 현금영수증 초기배열값
 $pg_receipt_infos = array(
     'od_cash' => 0,
@@ -169,8 +172,10 @@ else
 }
 
 // 주문금액과 결제금액이 일치하는지 체크
-if((int)$pp['pp_price'] !== (int)$pg_price) {
-    $cancel_msg = '결제금액 불일치';
+// 입금 전인 가상계좌 결제를 다른 결제수단의 개인결제에 쓰지 못하게 한다.
+$pg_vbank_mismatch = $pg_is_vbank && $pp_settle_case !== '가상계좌';
+if($pg_vbank_mismatch || (int)$pp['pp_price'] !== (int)$pg_price) {
+    $cancel_msg = $pg_vbank_mismatch ? '결제수단 불일치' : '결제금액 불일치';
     switch($default['de_pg_service']) {
         case 'lg':
             include G5_SHOP_PATH.'/lg/xpay_cancel.php';
@@ -189,6 +194,9 @@ if((int)$pp['pp_price'] !== (int)$pg_price) {
             include G5_SHOP_PATH.'/kcp/pp_ax_hub_cancel.php';
             break;
     }
+
+    if($pg_vbank_mismatch)
+        alert("선택한 결제수단과 승인된 결제수단이 일치하지 않아 주문을 중단했습니다.\\n발급된 가상계좌에는 입금하지 마십시오.", G5_SHOP_URL);
 
     die("Receipt Amount Error");
 }

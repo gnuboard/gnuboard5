@@ -161,6 +161,7 @@ if ($inicis_pro_ctx) {
 
     set_session('P_TID', $final_tid);
     set_session('P_AMT', (string) $expected_amount);
+    set_session('P_TYPE', $approval['P_TYPE']);
     set_session('P_HASH', $_POST['P_HASH']);
     set_session('ss_inicis_pro_oid', $oid);
 }
@@ -225,5 +226,6 @@ if (!empty($default['de_escrow_use']) && ($pay_method === 'BANK' || $pay_method 
 
 set_session('P_TID', '');
 set_session('P_AMT', '');
+set_session('P_TYPE', '');
 set_session('P_HASH', '');
 set_session('ss_inicis_pro_oid', '');
