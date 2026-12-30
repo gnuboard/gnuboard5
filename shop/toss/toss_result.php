@@ -49,6 +49,8 @@ if ($result) {
         $escw_yn = $toss->responseData['useEscrow'] === true ? 'Y' : 'N';
         $app_time = isset($toss->responseData['approvedAt']) ? date('Y-m-d H:i:s', strtotime($toss->responseData['approvedAt'])) : '';
         
+        $pg_is_vbank = $method === '가상계좌';
+
         // 결제수단별 데이터 처리 (카드, 가상계좌, 계좌이체, 휴대폰, 간편결제 순)
         if ($method === '카드') {
             // 카드

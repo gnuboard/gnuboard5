@@ -125,6 +125,7 @@ if($PGIP == "211.219.96.165" || $PGIP == "118.129.210.25" || $PGIP == "183.109.7
 
                     set_session('P_TID', $P_TID);
                     set_session('P_AMT', $P_AMT);
+                    set_session('P_TYPE', $P_TYPE);
                     $_POST['P_HASH'] = md5(get_session('P_TID').$default['de_inicis_mid'].$P_AMT);
                     $_POST['P_AUTH_NO'] = $P_AUTH_NO;
                     $_POST['pp_id'] = $P_OID;
@@ -170,6 +171,7 @@ if($PGIP == "211.219.96.165" || $PGIP == "118.129.210.25" || $PGIP == "183.109.7
                     $hash = md5($PAY['P_TID'].$PAY['P_MID'].$PAY['P_AMT']);
                     set_session('P_TID',  $PAY['P_TID']);
                     set_session('P_AMT',  $PAY['P_AMT']);
+                    set_session('P_TYPE', $PAY['P_TYPE']);
                     set_session('P_HASH', $hash);
                     set_session('ss_order_id', $P_OID);
 

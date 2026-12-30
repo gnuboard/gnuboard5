@@ -59,10 +59,11 @@ foreach ($stubs as $rel) @unlink($shop.'/'.$rel);
 foreach (array('lg', 'toss', 'inicis', 'nicepay', 'kcp') as $dir) @rmdir($shop.'/'.$dir);
 @rmdir($shop);
 
-// 3. 주문서 처리의 취소 호출 지점(PC 6곳, 모바일 6곳: 재고 부족 취소 포함)이 공통 처리를 쓴다.
+// 3. 주문서 처리의 취소 호출 지점(PC 7곳, 모바일 7곳: 재고 부족·결제수단 불일치 취소 포함)이 공통 처리를 쓴다.
 foreach (array('shop/orderformupdate.php', 'mobile/shop/orderformupdate.php') as $path) {
     $source = file_get_contents($root.'/'.$path);
-    ok(substr_count($source, "include G5_SHOP_PATH.'/cancel_pg.inc.php';") === 6, $path.' 취소 호출 6곳');
+    ok(substr_count($source, "include G5_SHOP_PATH.'/cancel_pg.inc.php';") === 7, $path.' 취소 호출 7곳');
+    ok(preg_match("/\\\$cancel_msg = '결제수단 불일치';\s+include G5_SHOP_PATH\.'\/cancel_pg\.inc\.php';/", $source) === 1, $path.' 결제수단 불일치 취소');
 }
 // 4. 개인결제 처리의 PG별 취소 분기에는 모두 토스가 있다(PC·모바일 각 3곳).
 foreach (array('shop/personalpayformupdate.php', 'mobile/shop/personalpayformupdate.php') as $path) {

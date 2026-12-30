@@ -5,6 +5,7 @@ include_once(G5_MSHOP_PATH.'/settle_inicis.inc.php');
 // 세션 초기화
 set_session('P_TID',  '');
 set_session('P_AMT',  '');
+set_session('P_TYPE', '');
 set_session('P_HASH', '');
 
 $oid_raw = isset($_REQUEST['oid']) ? trim((string) $_REQUEST['oid']) : '';
@@ -60,6 +61,7 @@ $PAY = array_map('trim', $row);
 $hash = md5($PAY['P_TID'].$PAY['P_MID'].$PAY['P_AMT']);
 set_session('P_TID',  $PAY['P_TID']);
 set_session('P_AMT',  $PAY['P_AMT']);
+set_session('P_TYPE', isset($PAY['P_TYPE']) ? $PAY['P_TYPE'] : '');
 set_session('P_HASH', $hash);
 
 // 로그 삭제

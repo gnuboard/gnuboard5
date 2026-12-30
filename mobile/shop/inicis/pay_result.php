@@ -17,6 +17,7 @@ $session_tno = (string) get_session('P_TID');
 if ($session_tno === '' || inicis_tno_is_used($session_tno)) {
     set_session('P_TID',  '');
     set_session('P_AMT',  '');
+    set_session('P_TYPE', '');
     set_session('P_HASH', '');
     alert('이미 처리된 결제 정보입니다. 주문내역을 확인해 주십시오.', G5_SHOP_URL);
 }
@@ -25,8 +26,12 @@ if ($session_tno === '' || inicis_tno_is_used($session_tno)) {
 $tno             = get_session('P_TID');
 $amount          = get_session('P_AMT');
 $app_time        = isset($_POST['P_AUTH_DT']) ? $_POST['P_AUTH_DT'] : '';
-$pay_method      = isset($_POST['P_TYPE']) ? $_POST['P_TYPE'] : '';
+// 결제수단은 화면을 거친 POST 값이 아니라 승인 때 세션에 남긴 PG 응답으로 정한다.
+$pay_method      = strtoupper((string) get_session('P_TYPE'));
+if ($pay_method === '')
+    alert('승인된 결제수단을 확인할 수 없습니다. 결제 여부를 상점에 문의해 주십시오.', G5_SHOP_URL);
 $pay_type        = isset($PAY_METHOD[$pay_method]) ? $PAY_METHOD[$pay_method] : '';
+$pg_is_vbank     = $pay_type === '가상계좌';
 $depositor       = isset($_POST['P_UNAME']) ? $_POST['P_UNAME'] : '';
 $commid          = isset($_POST['P_HPP_CORP']) ? $_POST['P_HPP_CORP'] : '';
 $mobile_no       = isset($_POST['P_APPL_NUM']) ? $_POST['P_APPL_NUM'] : '';
@@ -57,4 +62,5 @@ switch($pay_type) {
 // 세션 초기화
 set_session('P_TID',  '');
 set_session('P_AMT',  '');
+set_session('P_TYPE', '');
 set_session('P_HASH', '');
