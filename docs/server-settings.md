@@ -32,6 +32,7 @@
 | `G5_BIZPPURIO_API_URL`, `G5_BIZPPURIO_TIMEOUT` | 5.6.70 | 운영 서버·10초 | 비즈뿌리오 검수 서버로 시험하는 사이트 |
 | `G5_SOLAPI_TIMEOUT` | 5.6.70.1 | 10초 | 솔라피로 발송하는 사이트에서 대기 시간을 바꿀 때 |
 | `G5_ICODE_TIMEOUT` | 5.6.70 | 10초 | 아이코드로 발송하는 사이트에서 대기 시간을 바꿀 때 |
+| `g5_sms_failure_mail_to` 훅 | 5.6.71 | 관리자 메일 주소 | 문자·알림톡 발송 실패 메일을 다른 주소로 받거나 받지 않으려는 사이트 |
 
 설정을 바꾼 뒤에는 PHP 코드 캐시(OPcache 등)를 사용하는 서버라면 캐시를 비우거나 PHP를 다시 시작해야 반영됩니다.
 
@@ -360,6 +361,23 @@ function site_stocksms_rate_limits($limits)
     return $limits;
 }
 add_replace('shop_stocksms_rate_limits', 'site_stocksms_rate_limits', 10, 1);
+```
+
+### `g5_sms_failure_mail_to`: 문자·알림톡 발송 실패 메일 받는 주소 (5.6.71)
+
+자동으로 보내는 문자나 알림톡이 업체에 접수되지 않으면 기본환경설정의 관리자 메일 주소로 건수와 사유를 알립니다. 한 통을 보낸 뒤 1시간 동안은 보내지 않습니다. 메일발송 사용이 꺼져 있으면 보내지 않습니다. 관리자 메일 주소로 받으면 훅이 필요 없습니다.
+
+다른 주소로 받으려면 `extend/`의 직접 만든 파일에서 주소를 돌려줍니다. 빈 값(`''`)을 돌려주면 메일을 보내지 않으며, 실패내역에는 그대로 기록됩니다.
+
+```php
+<?php
+if (!defined('_GNUBOARD_')) exit;
+
+function site_sms_failure_mail_to($email)
+{
+    return 'sms-alert@example.com';   // 받지 않으려면 return '';
+}
+add_replace('g5_sms_failure_mail_to', 'site_sms_failure_mail_to', 10, 1);
 ```
 
 ## 7. 웹 서버 설정
