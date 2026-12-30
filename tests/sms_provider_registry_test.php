@@ -6,6 +6,8 @@ if (PHP_SAPI !== 'cli') exit;
 $root = dirname(dirname(__FILE__));
 
 define('_GNUBOARD_', true);
+define('G5_TABLE_PREFIX', 'g5_');
+function sql_insert_id() { return 0; }
 define('G5_LIB_PATH', $root.'/lib');
 define('G5_ADMIN_PATH', $root.'/adm');
 define('G5_TIME_YMDHIS', date('Y-m-d H:i:s'));

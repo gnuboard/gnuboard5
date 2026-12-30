@@ -294,7 +294,7 @@ function solapi_alimtalk_message($recv, $send, $message, $options)
  * @param string $send 발신번호(솔라피에 사전 등록된 번호)
  * @param string $message UTF-8 본문(알림톡이면 대체 문자)
  * @param array $options subject(LMS 제목), allow_lms(기본값: 전송유형이 LMS인지), sendtime(unixtime), alimtalk(g5_alimtalk_build()의 결과)
- * @return array success, code, message, description, messagekey(솔라피 messageId), refkey(솔라피 groupId), type
+ * @return array success, code, message, description, messagekey(솔라피 messageId), refkey(솔라피 groupId), type, rejected(접수를 거부했으면 true)
  */
 function solapi_send($recv, $send, $message, $options = array())
 {
@@ -329,6 +329,9 @@ function solapi_send($recv, $send, $message, $options = array())
             $resend = !isset($alimtalk['resend']) || $alimtalk['resend'];
             if ($has_text && $resend) {
                 run_event('g5_alimtalk_build_failed', isset($options['alimtalk_event']) ? $options['alimtalk_event'] : '', solapi_code_message('E_AT_LENGTH'), $recv);
+                $result['alimtalk_code'] = 'E_AT_LENGTH';
+                $result['alimtalk_message'] = solapi_code_message('E_AT_LENGTH');
+                $result['type'] = '';
                 $alimtalk = null;
             } else {
                 $result['code'] = 'E_AT_LENGTH';
@@ -362,6 +365,8 @@ function solapi_send($recv, $send, $message, $options = array())
     if ($response['error']) {
         $result['code'] = $response['error'];
         $result['description'] = $response['description'];
+        // 솔라피가 4xx와 오류 코드로 요청을 거부했으면 접수되지 않은 것이다. 5xx나 응답이 없는 경우는 알 수 없다.
+        $result['rejected'] = $response['status'] >= 400 && $response['status'] < 500 && $response['error'] !== 'E_RESPONSE';
     } else {
         $data = $response['data'];
         $group = isset($data['groupInfo']) && is_array($data['groupInfo']) ? $data['groupInfo'] : array();
@@ -377,10 +382,12 @@ function solapi_send($recv, $send, $message, $options = array())
             if ($result['code'] === G5_SOLAPI_SUCCESS_CODE) {
                 $result['code'] = 'E_RECEIVER';
             }
+            $result['rejected'] = true;
         } elseif (!isset($count['registeredSuccess'])) {
             $result['code'] = 'E_RESPONSE';
         } elseif ((int) $count['registeredSuccess'] < 1) {
             $result['code'] = 'E_RECEIVER';
+            $result['rejected'] = true;
         } else {
             $result['code'] = G5_SOLAPI_SUCCESS_CODE;
             if (isset($data['messageList'][0]['messageId'])) {

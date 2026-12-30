@@ -58,6 +58,7 @@ function g5_migration_replace_placeholders($sql)
         'g5_shop_pg_approval_log_table' => $shop_prefix . 'pg_approval_log',
         'g5_shop_inicis_pay_table' => $shop_prefix . 'inicis_pay',
         'g5_shop_inicis_pay_event_table' => $shop_prefix . 'inicis_pay_event',
+        'sms_failure_table' => G5_TABLE_PREFIX . 'sms_failure',
         'sms5_config_table' => G5_TABLE_PREFIX . 'sms5_config',
         'sms5_write_table' => G5_TABLE_PREFIX . 'sms5_write',
         'sms5_history_table' => G5_TABLE_PREFIX . 'sms5_history',

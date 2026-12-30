@@ -399,7 +399,7 @@ function bizppurio_build_message($recv, $send, $message, $options = array())
  * @param string $message UTF-8 본문
  * @param array $options subject(LMS 제목), allow_lms(기본값: 전송유형이 LMS인지), sendtime(unixtime), refkey,
  *                       alimtalk(bizppurio_build_message 참고)
- * @return array success, code, message, description, messagekey, refkey, type
+ * @return array success, code, message, description, messagekey, refkey, type, rejected(접수를 거부했으면 true)
  */
 function bizppurio_send($recv, $send, $message, $options = array())
 {
@@ -472,6 +472,13 @@ function bizppurio_send($recv, $send, $message, $options = array())
 
     $result['success'] = ($result['code'] === G5_BIZPPURIO_SUCCESS_CODE);
     $result['message'] = bizppurio_code_message($result['code'], $result['description']);
+
+    // 비즈뿌리오가 오류 코드로 접수를 거부했다. 대체 문자(resend)도 나가지 않는다.
+    // 9000(알 수 없는 오류)과 응답을 받지 못한 경우는 접수 여부를 알 수 없으므로 뺀다.
+    if (!$result['success'] && $result['code'] !== '9000' && preg_match('/^[0-9]+$/', $result['code'])
+        && isset($response) && $response['status'] < 500) {
+        $result['rejected'] = true;
+    }
 
     return $result;
 }
