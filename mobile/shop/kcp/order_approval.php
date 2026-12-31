@@ -6,6 +6,12 @@
         include(G5_MSHOP_PATH.'/kcp/rest_register.php');
         exit;
     }
+    include_once(G5_LIB_PATH.'/kcp_tls.lib.php');
+    // KCPComLibrary.php는 SoapClient를 상속하므로 확장모듈이 없으면 불러오기 전에 끝낸다.
+    if (!class_exists('SoapClient')) {
+        echo '95XX,,,연동 오류 (PHP SOAP 모듈 설치 필요)';
+        exit;
+    }
     require_once(G5_MSHOP_PATH.'/kcp/KCPComLibrary.php');              // library [수정불가]
 
 ?>
@@ -53,5 +59,5 @@
     }
     catch (SoapFault $ex )
     {
-        printf( "%s,%s,%s,%s", "95XX", "", "", "연동 오류 (PHP SOAP 모듈 설치 필요)" );
+        printf( "%s,%s,%s,%s", "95XX", "", "", kcp_soap_fault_message($ex->faultcode, $ex->getMessage()) );
     }

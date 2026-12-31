@@ -598,6 +598,14 @@ if( function_exists('pg_setting_check') ){
                 </select>
             </td>
         </tr>
+        <tr class="pg_info_fld kcp_info_fld">
+            <th scope="row">KCP TLS 1.2 접속 확인</th>
+            <td>
+                <?php echo help("NHN KCP는 2027년 1월 4일부터 HTTP와 TLS 1.2 미만 접속을 차단합니다. 위에서 선택한 연동 방식으로 이 서버가 TLS 1.2 이상 접속을 할 수 있는지 확인합니다.\nKCP 테스트 서버에 접속만 하며 주문·결제 정보는 보내지 않습니다."); ?>
+                <button type="button" id="kcp_tls_check" class="btn_frmline">접속 확인</button>
+                <span id="kcp_tls_check_result" role="status" aria-live="polite"></span>
+            </td>
+        </tr>
         <tr class="pg_info_fld kcp_info_fld" id="kcp_info_anchor">
             <th scope="row">
                 <label for="de_kcp_mid">KCP SITE CODE</label><br>
@@ -1684,6 +1692,36 @@ $(function() {
                     }
                     $el.val(val);
                 });
+            }
+        });
+    });
+
+    $("#de_kcp_payment_api").on("change", function() {
+        $("#kcp_tls_check_result").text("");
+    });
+
+    $("#kcp_tls_check").on("click", function() {
+        var $btn = $(this), $result = $("#kcp_tls_check_result"), token = get_ajax_token(),
+            $api = $("#de_kcp_payment_api"), api = $api.val(), label = $api.find("option:selected").text();
+        if(!token)
+            return false;
+
+        $btn.prop("disabled", true);
+        $result.text("확인 중입니다.");
+        $.ajax({
+            type: "POST",
+            url: "./ajax.kcp_tls_check.php",
+            cache: false,
+            data: { api: api, token: token },
+            dataType: "json",
+            success: function(data) {
+                $result.text(label + ": " + (data.ok ? "[정상] " : "[확인 필요] ") + data.message);
+            },
+            error: function() {
+                $result.text("접속 확인을 실행하지 못했습니다. 새로고침 후 다시 시도해 주십시오.");
+            },
+            complete: function() {
+                $btn.prop("disabled", false);
             }
         });
     });

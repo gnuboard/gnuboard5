@@ -4,7 +4,7 @@ if (!defined("_GNUBOARD_")) exit; // 개별 페이지 접근 불가
 
 <section id="sod_frm_escrow">
     <h2>에스크로 안내</h2>
-    <form name="escrow_foot" method="post" action="http://admin.kcp.co.kr/Modules/escrow/kcp_pop.jsp">
+    <form name="escrow_foot" method="post" action="https://admin.kcp.co.kr/Modules/escrow/kcp_pop.jsp">
     <input type="hidden" name="site_cd" value="<?php echo $default['de_kcp_mid']; ?>">
     <table border="0" cellspacing="0" cellpadding="0">
     <tr>
@@ -39,7 +39,7 @@ function escrow_foot_check()
 
     document.escrow_foot.method = "post";
     document.escrow_foot.target = "escrow_foot_pop";
-    document.escrow_foot.action = "http://admin.kcp.co.kr/Modules/escrow/kcp_pop.jsp";
+    document.escrow_foot.action = "https://admin.kcp.co.kr/Modules/escrow/kcp_pop.jsp";
 
     document.escrow_foot.submit();
 }
